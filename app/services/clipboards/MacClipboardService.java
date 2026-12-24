@@ -1,7 +1,7 @@
 package services.clipboards;
 
 import constants.transport.TransportConstants;
-import models.clips.ClipModel;
+import models.clips.Clip;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
@@ -41,21 +41,26 @@ public final class MacClipboardService implements ClipboardService {
     }
 
     @Override
-    public Optional<ClipModel> read() {
+    public Optional<Clip> read() {
         return mac.pooled(() -> {
             Set<String> types = settledTypes();
             if (types.stream().anyMatch(PRIVATE::contains)) return Optional.empty();
             boolean isRelayed = types.contains(RELAYED);
             List<Path> files = types.contains(FILE) ? files() : List.of();
-            ClipModel clip = files.isEmpty()
-                    ? new ClipModel(string(types, TEXT), string(types, HTML), bytes(types, RTF), image(types), null, isRelayed)
-                    : ClipModel.ofFiles(files, isRelayed);
+            Clip clip = files.isEmpty()
+                    ? new Clip(string(types, TEXT), string(types, HTML), bytes(types, RTF), image(types), null, isRelayed)
+                    : Clip.ofFiles(files, isRelayed);
             return clip.isEmpty() ? Optional.empty() : Optional.of(clip);
         });
     }
 
     @Override
-    public void write(ClipModel clip) {
+    public boolean isPrivate() {
+        return mac.pooled(() -> types().stream().anyMatch(PRIVATE::contains));
+    }
+
+    @Override
+    public void write(Clip clip) {
         offeredUntil = System.currentTimeMillis() + TransportConstants.CLIP_LIFETIME;
         mac.declareUserActivity();
         mac.pooled(() -> {
@@ -66,7 +71,7 @@ public final class MacClipboardService implements ClipboardService {
         });
     }
 
-    private boolean writeForms(ClipModel clip) {
+    private boolean writeForms(Clip clip) {
         boolean written = true;
         if (clip.text() != null) written = put(TEXT, clip.text().getBytes(StandardCharsets.UTF_8));
         if (clip.html() != null) written &= put(HTML, clip.html().getBytes(StandardCharsets.UTF_8));

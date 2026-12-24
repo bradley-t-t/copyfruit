@@ -1,6 +1,6 @@
 package services.clipboards;
 
-import models.clips.ClipModel;
+import models.clips.Clip;
 import utils.images.BitmapUtility;
 import utils.markup.HTMLFormatUtility;
 
@@ -37,31 +37,41 @@ public final class WindowsClipboardService implements ClipboardService {
     }
 
     @Override
-    public Optional<ClipModel> read() {
+    public Optional<Clip> read() {
         byte[] picture;
-        ClipModel clip;
+        Clip clip;
         openClipboard(0);
         try {
-            if (isPrivate()) return Optional.empty();
+            if (isMarkedPrivate()) return Optional.empty();
             if (windows.has(FILES)) {
                 List<Path> files = Stream.of(windows.files(FILES)).map(Path::of).toList();
-                return files.isEmpty() ? Optional.empty() : Optional.of(ClipModel.ofFiles(files, false));
+                return files.isEmpty() ? Optional.empty() : Optional.of(Clip.ofFiles(files, false));
             }
             byte[] fragment = windows.read(html);
-            clip = new ClipModel(text(windows.read(TEXT)), fragment == null ? null : HTMLFormatUtility.unwrap(fragment),
+            clip = new Clip(text(windows.read(TEXT)), fragment == null ? null : HTMLFormatUtility.unwrap(fragment),
                     trimmed(windows.read(rtf)), windows.read(png), null);
             picture = clip.png() == null ? windows.read(BITMAP) : null;
         } finally {
             windows.close();
         }
         if (picture != null) {
-            clip = new ClipModel(clip.text(), clip.html(), clip.rtf(), convert(picture), null);
+            clip = new Clip(clip.text(), clip.html(), clip.rtf(), convert(picture), null);
         }
         return clip.isEmpty() ? Optional.empty() : Optional.of(clip);
     }
 
     @Override
-    public void write(ClipModel clip) {
+    public boolean isPrivate() {
+        openClipboard(0);
+        try {
+            return isMarkedPrivate();
+        } finally {
+            windows.close();
+        }
+    }
+
+    @Override
+    public void write(Clip clip) {
         byte[] bitmap = null;
         try {
             if (clip.png() != null) bitmap = BitmapUtility.fromPNG(clip.png());
@@ -83,7 +93,7 @@ public final class WindowsClipboardService implements ClipboardService {
         }
     }
 
-    private boolean writeForms(ClipModel clip, byte[] bitmap) {
+    private boolean writeForms(Clip clip, byte[] bitmap) {
         if (!clip.files().isEmpty()) {
             return windows.write(FILES, dropList(clip.files())) && windows.write(dropEffect, new byte[]{1, 0, 0, 0});
         }
@@ -99,7 +109,7 @@ public final class WindowsClipboardService implements ClipboardService {
         return written;
     }
 
-    private boolean isPrivate() {
+    private boolean isMarkedPrivate() {
         if (windows.has(excluded) || windows.has(ignored)) return true;
         byte[] allowed = windows.read(history);
         return allowed != null && allowed.length > 0 && allowed[0] == 0;

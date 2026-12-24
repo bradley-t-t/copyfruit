@@ -13,18 +13,18 @@ import java.util.List;
 /// One copy carried between devices, in every form the source offered. Text uses plain line
 /// feeds and images are PNG on both sides. Any form may be null, and files may be empty. A relayed
 /// copy reached this computer from another Apple device and was not made here.
-public record ClipModel(String text, String html, byte[] rtf, byte[] png, List<Path> files, boolean isRelayed) {
+public record Clip(String text, String html, byte[] rtf, byte[] png, List<Path> files, boolean isRelayed) {
 
-    public ClipModel {
+    public Clip {
         files = files == null ? List.of() : List.copyOf(files);
     }
 
-    public ClipModel(String text, String html, byte[] rtf, byte[] png, List<Path> files) {
+    public Clip(String text, String html, byte[] rtf, byte[] png, List<Path> files) {
         this(text, html, rtf, png, files, false);
     }
 
-    public static ClipModel ofFiles(List<Path> files, boolean isRelayed) {
-        return new ClipModel(null, null, null, null, files, isRelayed);
+    public static Clip ofFiles(List<Path> files, boolean isRelayed) {
+        return new Clip(null, null, null, null, files, isRelayed);
     }
 
     public boolean isEmpty() {

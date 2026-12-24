@@ -9,6 +9,7 @@ Copyfruit is a shared clipboard that adds a Windows PC to Apple's Universal Clip
 - Apple offers a Mac's copies to other devices only while someone is using that Mac. `MacClipboardService` declares user activity for two minutes after each copy from the PC; without it the iPhone gets nothing from an idle Mac.
 - Never mark what is written on the Mac as current-host-only. That stops Apple passing it on.
 - One Mac carries every copy. A second linked Mac sends only the files copied on it, and takes over when the first stays away for ten seconds.
+- Two copies made at the same moment cross on the way. The PC settles it: a copy that starts to arrive from the carrying Mac while the PC is sending, or within two seconds after, is placed and returned to that Mac once, so both hold the Mac's. The hub role decides, never a clock, and only the hub returns a copy, so it cannot go back and forth.
 - Apple drops some copies made within about two seconds of each other. Leave five seconds between copies when measuring.
 - macOS opens a file copied on another Apple device only to an app with Full Disk Access. Link each Mac whose files should reach the PC, so no Mac has to open another's. Text and images need no permission.
 - Copies a password manager marks private are skipped on both systems. Never log clipboard contents.
@@ -16,7 +17,7 @@ Copyfruit is a shared clipboard that adds a Windows PC to Apple's Universal Clip
 ## Layout
 
 - `app/Copyfruit.java` is the entry point and the command line.
-- `app/services/clipboards/` reads and writes each system's clipboard through Java's foreign function API. `ClipSyncService` watches for copies and stops echoes.
+- `app/services/clipboards/` reads and writes each system's clipboard through Java's foreign function API. `ClipSyncService` watches for copies, sends them on a thread of its own and stops echoes.
 - `app/services/transport/` is the connection: `HubService` listens on the PC, `LinkService` joins from the Mac, `ChannelService` encrypts, `ClipTransferService` is the wire format. A change to the wire format changes the name `ChannelService` opens with.
 - `app/services/startup/` installs the program and starts it at sign-in.
 - The log and pairing are in `~/Library/Application Support/Copyfruit` on a Mac and `%LOCALAPPDATA%\Copyfruit` on the PC.

@@ -1,7 +1,7 @@
 package services.transport;
 
 import constants.transport.TransportConstants;
-import models.pairings.PairingModel;
+import models.pairings.Pairing;
 import services.logs.LogService;
 
 import java.io.IOException;
@@ -15,13 +15,13 @@ import java.util.concurrent.Semaphore;
 /// passes them on from there. Any other sends only its own files, and one of them takes over when
 /// the first stays away.
 public final class HubService {
-    private final PairingModel pairing;
+    private final Pairing pairing;
     private final SessionService session;
     private final LogService log;
     private final Semaphore seat = new Semaphore(1);
     private final Set<ChannelService> helpers = ConcurrentHashMap.newKeySet();
 
-    public HubService(PairingModel pairing, SessionService session, LogService log) {
+    public HubService(Pairing pairing, SessionService session, LogService log) {
         this.pairing = pairing;
         this.session = session;
         this.log = log;
@@ -40,22 +40,26 @@ public final class HubService {
     private void serve(Socket socket) {
         String name = socket.getInetAddress().getHostAddress();
         try (socket; ChannelService channel = ChannelService.open(socket, pairing.secret(), true)) {
-            boolean isSeated = seat.tryAcquire();
-            channel.output().writeBoolean(isSeated);
-            channel.output().flush();
-            log.write("connected to " + name + (isSeated ? "" : " for its files"));
-            if (isSeated) {
-                carry(channel);
+            if (seat.tryAcquire()) {
+                carry(channel, name);
             } else {
-                help(channel);
+                help(channel, name);
             }
         } catch (IOException e) {
             log.write("lost " + name + ": " + e.getMessage());
         }
     }
 
-    private void carry(ChannelService channel) throws IOException {
+    /// Tells a Mac whether it carries every copy or sends only its own files.
+    private void greet(ChannelService channel, String name, boolean isSeated) throws IOException {
+        channel.output().writeBoolean(isSeated);
+        channel.output().flush();
+        log.write("connected to " + name + (isSeated ? "" : " for its files"));
+    }
+
+    private void carry(ChannelService channel, String name) throws IOException {
         try {
+            greet(channel, name, true);
             session.carry(channel);
         } finally {
             seat.release();
@@ -63,9 +67,10 @@ public final class HubService {
         }
     }
 
-    private void help(ChannelService channel) throws IOException {
+    private void help(ChannelService channel, String name) throws IOException {
         helpers.add(channel);
         try {
+            greet(channel, name, false);
             session.receive(channel);
         } finally {
             helpers.remove(channel);

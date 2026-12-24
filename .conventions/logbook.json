@@ -1,0 +1,23 @@
+{
+  "runs": [
+    {
+      "ran": "2026-12-24",
+      "read": 24,
+      "skipped": 0,
+      "spotted": 0,
+      "left": 0
+    }
+  ],
+  "decisions": {
+    "README.md": "passes, two sentences and three badges whose patterns match the files they read",
+    ".agents/Project.md": "passes, every path, command and time in it was checked against the code",
+    "gradlew": "passes, it is Gradle's own generated script and its name is the one Gradle requires",
+    "app/services/clipboards/ObjectiveCService.java": "stays in clipboards, only the Mac clipboard calls it; the same holds for WindowsAPIService",
+    "app/constants/transport/TransportConstants.java": "stays whole, the clipboard timings are used with the connection's and the standard sets no rule for splitting twenty-one lines",
+    "app/services/startup/StartupService.java": "harmless, an install that lands in the instant a sign-in start has not yet written its number leaves the old program running until the next sign-in",
+    "app/services/logs/LogService.java": "harmless, the only loss is old diagnostic lines when two processes both see the file pass 1 MB",
+    "app/services/pairings/PairingService.java": "harmless, a second code can only appear if a person starts two first-time commands within the same instant, and running install again shows the code that works",
+    "app/services/clipboards/ClipSyncService.java": "a copy whose send fails is logged and not sent again; that is a lost connection, not two writers, so it is not a state box"
+  },
+  "misses": []
+}
