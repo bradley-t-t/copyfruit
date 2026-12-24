@@ -45,7 +45,7 @@ public final class WindowsClipboardService implements ClipboardService {
             if (isPrivate()) return Optional.empty();
             if (windows.has(FILES)) {
                 List<Path> files = Stream.of(windows.files(FILES)).map(Path::of).toList();
-                return files.isEmpty() ? Optional.empty() : Optional.of(ClipModel.ofFiles(files));
+                return files.isEmpty() ? Optional.empty() : Optional.of(ClipModel.ofFiles(files, false));
             }
             byte[] fragment = windows.read(html);
             clip = new ClipModel(text(windows.read(TEXT)), fragment == null ? null : HTMLFormatUtility.unwrap(fragment),

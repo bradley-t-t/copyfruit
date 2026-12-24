@@ -26,7 +26,7 @@ public final class Copyfruit {
     private static final boolean IS_WINDOWS = System.getProperty("os.name").startsWith("Windows");
     private static final String USAGE = """
             On the PC:   copyfruit install                     start now and at every sign-in, and show the pairing code
-            On the Mac:  copyfruit pair <code> [PC address]    join the PC
+            On the Mac:  copyfruit pair <code> [PC address] [SOCKS proxy]    join the PC
                          copyfruit install                     start now and at every sign-in
 
             Either one:  copyfruit run                         run in this window
@@ -59,7 +59,9 @@ public final class Copyfruit {
             return;
         }
         PairingModel pairing = PairingModel.fromCode(args[1]);
-        pairings.save(args.length > 2 ? pairing.withHost(args[2]) : pairing);
+        if (args.length > 2) pairing = pairing.withHost(args[2]);
+        if (args.length > 3) pairing = pairing.withProxy(args[3]);
+        pairings.save(pairing);
         System.out.println("Paired.");
     }
 

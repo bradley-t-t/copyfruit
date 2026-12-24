@@ -1,13 +1,15 @@
 package models.pairings;
 
 import java.net.InetAddress;
+import java.net.InetSocketAddress;
 import java.net.UnknownHostException;
 import java.nio.ByteBuffer;
 import java.security.SecureRandom;
 import java.util.Arrays;
 
-/// What a Mac needs to join a PC: where the PC listens and the secret both sides share.
-public record PairingModel(String host, int port, byte[] secret) {
+/// What a Mac needs to join a PC: where the PC listens, the secret both sides share, and the SOCKS
+/// proxy to go through, or null for none.
+public record PairingModel(String host, int port, byte[] secret, InetSocketAddress proxy) {
     private static final String ALPHABET = "ABCDEFGHJKMNPQRSTVWXYZ0123456789";
     private static final int SECRET_BYTES = 16;
     private static final int CODE_BYTES = 4 + 2 + SECRET_BYTES;
@@ -15,11 +17,19 @@ public record PairingModel(String host, int port, byte[] secret) {
     public static PairingModel create(String host, int port) {
         byte[] secret = new byte[SECRET_BYTES];
         new SecureRandom().nextBytes(secret);
-        return new PairingModel(host, port, secret);
+        return new PairingModel(host, port, secret, null);
     }
 
     public PairingModel withHost(String other) {
-        return new PairingModel(other, port, secret);
+        return new PairingModel(other, port, secret, proxy);
+    }
+
+    /// Takes the proxy as host:port.
+    public PairingModel withProxy(String address) {
+        int colon = address.lastIndexOf(':');
+        if (colon < 1) throw new IllegalArgumentException("Give the proxy as host:port");
+        return new PairingModel(host, port, secret,
+                new InetSocketAddress(address.substring(0, colon), Integer.parseInt(address.substring(colon + 1))));
     }
 
     /// The code a person types on the Mac. It holds the shared secret.
@@ -42,7 +52,7 @@ public record PairingModel(String host, int port, byte[] secret) {
         buffer.get(address);
         int port = Short.toUnsignedInt(buffer.getShort());
         String host = (address[0] & 255) + "." + (address[1] & 255) + "." + (address[2] & 255) + "." + (address[3] & 255);
-        return new PairingModel(host, port, Arrays.copyOfRange(packed, 6, CODE_BYTES));
+        return new PairingModel(host, port, Arrays.copyOfRange(packed, 6, CODE_BYTES), null);
     }
 
     private static String encode(byte[] bytes) {
