@@ -47,6 +47,12 @@ val packageApp by tasks.registering(Exec::class) {
         "--add-modules", "java.base,java.desktop", "--java-options", "--enable-native-access=ALL-UNNAMED",
         "--dest", target.get().asFile.path)
     if (isMac) args("--mac-package-identifier", "io.github.bradley-t-t.copyfruit")
+    if (System.getProperty("os.name").startsWith("Windows")) {
+        // Copyfruit.exe opens no window, so it cannot show the pairing code. This second program prints it.
+        val launcher = layout.buildDirectory.file("launcher.properties").get().asFile
+        doFirst { launcher.writeText("win-console=true\n") }
+        args("--add-launcher", "copyfruit-cli=${launcher.path}")
+    }
     if (isMac && identity != null) {
         doLast {
             val signing = ProcessBuilder("codesign", "--force", "--deep", "--sign", identity,

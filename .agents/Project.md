@@ -25,8 +25,14 @@ Copyfruit is a shared clipboard that adds a Windows PC to Apple's Universal Clip
 
 - `./gradlew build` compiles and checks. Gradle fetches Java 25 when it is missing.
 - `./gradlew packageApp` builds a self-contained app in `build/app`. On a Mac, pass `-Psign=<identity>` so Full Disk Access survives an update.
-- On the PC, `copyfruit install` starts it and prints a pairing code. On the Mac, `copyfruit pair <code>`, then `copyfruit install`. Give the PC's name after the code when its address changes, and a SOCKS proxy after that when the PC is only reachable through one.
+- In what follows `copyfruit` is the packaged program. On the PC, `copyfruit install` starts it and prints a pairing code. On the Mac, `copyfruit pair <code>`, then `copyfruit install`. Give the PC's name after the code when its address changes, and a SOCKS proxy after that when the PC is only reachable through one.
 - On the PC, start it from the signed-in desktop. A remote shell has a clipboard of its own.
+
+## Releasing
+
+- Raise `version` in `build.gradle.kts` to release. `release.yml` builds each version that has no release yet for both kinds of Mac and for Windows, and publishes it from `main`.
+- The Mac downloads are signed for no team and not notarized. Each update to one needs Full Disk Access turned on again.
+- On Windows the packaged `Copyfruit.exe` has no console. Run commands with `copyfruit-cli.exe` beside it.
 
 ## Contributing
 

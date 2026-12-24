@@ -12,7 +12,9 @@ import java.util.Set;
 public final class StartupService {
     private static final String LABEL = "io.github.bradley-t-t.copyfruit";
     private static final String RUN_KEY = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run";
-    private static final Set<String> PROGRAMS = Set.of("javaw.exe", "Copyfruit.exe");
+    /// The program that opens no console window at sign-in, unlike the one that prints the pairing code.
+    private static final String WINDOWLESS = "Copyfruit.exe";
+    private static final Set<String> PROGRAMS = Set.of("javaw.exe", WINDOWLESS);
     private static final int START_ATTEMPTS = 50;
     private static final int START_DELAY = 200;
     private final Path folder;
@@ -41,7 +43,7 @@ public final class StartupService {
     /// The packaged app starts itself. A bare jar is first copied out of the build folder.
     private List<String> command() throws IOException, InterruptedException, URISyntaxException {
         String packaged = System.getProperty("jpackage.app-path");
-        if (packaged != null) return List.of(packaged, "run");
+        if (packaged != null) return List.of(isWindows ? Path.of(packaged).resolveSibling(WINDOWLESS).toString() : packaged, "run");
         Path running = Path.of(StartupService.class.getProtectionDomain().getCodeSource().getLocation().toURI());
         Path program = folder.resolve("copyfruit.jar");
         if (!running.toRealPath().equals(program.toAbsolutePath())) {
