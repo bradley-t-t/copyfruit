@@ -1,0 +1,124 @@
+{
+  "ran": "2026-12-24",
+  "rules": {
+    "folders": 1,
+    "names": 1,
+    "migrations": 1,
+    "shared-state": 1,
+    "tests": 1,
+    "comments": 1,
+    "md-files": 1,
+    "what-stays-as-it-is": 1
+  },
+  "files": {
+    ".agents/Project.md": "295873bc93c1 md-files:bc7914f4ead0",
+    "README.md": "71367fb618c2 md-files:6776a2f1889d",
+    "app/Copyfruit.java": "efa45a210101",
+    "app/constants/transport/TransportConstants.java": "c15c08f15b43",
+    "app/models/clips/Clip.java": "a7af02902368",
+    "app/models/pairings/Pairing.java": "3aabf7e5b2cd",
+    "app/services/clipboards/ClipSyncService.java": "26db34d5da56",
+    "app/services/clipboards/ClipboardService.java": "f167d4debda6",
+    "app/services/clipboards/MacClipboardService.java": "aa5af41e5b1d",
+    "app/services/clipboards/ObjectiveCService.java": "14fdcd204706",
+    "app/services/clipboards/WindowsAPIService.java": "8258e5e1b040",
+    "app/services/clipboards/WindowsClipboardService.java": "1d6401f87c6d",
+    "app/services/files/ReceivedFileService.java": "3c844480f653 shared-state:b804a5ff43ab",
+    "app/services/logs/LogService.java": "0344996ef6d1",
+    "app/services/pairings/PairingService.java": "dac2a409b63e",
+    "app/services/startup/StartupService.java": "11952a7a992f",
+    "app/services/transport/ChannelService.java": "b51649965aef",
+    "app/services/transport/ClipTransferService.java": "8010f7d1eeb3 shared-state:b293bbc3e3d7",
+    "app/services/transport/HubService.java": "70bd516530a7 shared-state:854d77e9b90c",
+    "app/services/transport/LinkService.java": "ee37b2531b83",
+    "app/services/transport/SessionService.java": "c1cfc2f1dc85 shared-state:98a1867fa994",
+    "app/utils/images/BitmapUtility.java": "4c0f6eda37b6",
+    "app/utils/markup/HTMLFormatUtility.java": "e66f0a9daad3",
+    "gradlew": "9cbbb4d68ff7"
+  },
+  "states": {
+    "clipboard and which copy is newest": {
+      "writers": "app/services/clipboards/ClipSyncService.java",
+      "guard": "copies are numbered, and one lock covers the compare and the write, app/services/clipboards/ClipSyncService.java:88; the watch thread never sends, one thread sends the newest unsent copy, app/services/clipboards/ClipSyncService.java:177; two crossed copies are settled by the hub, which returns the one it placed once, app/services/clipboards/ClipSyncService.java:101",
+      "verdict": "guarded"
+    },
+    "received files folder": {
+      "writers": "app/services/files/ReceivedFileService.java, app/services/transport/ClipTransferService.java",
+      "guard": "a folder being filled, sent or deleted is marked busy, in the step that picks the old ones, app/services/files/ReceivedFileService.java:32, and freed on every way out, app/services/transport/ClipTransferService.java:52, app/services/transport/ClipTransferService.java:98",
+      "verdict": "guarded"
+    },
+    "seat of the Mac that carries every copy": {
+      "writers": "app/services/transport/HubService.java",
+      "guard": "tryAcquire takes it in one step, and the greeting is sent inside the try whose finally releases it, app/services/transport/HubService.java:65",
+      "verdict": "guarded"
+    },
+    "clip listener": {
+      "writers": "app/services/clipboards/ClipSyncService.java",
+      "guard": "set under the lock, and cleared only by the session that set it, app/services/clipboards/ClipSyncService.java:68",
+      "verdict": "guarded"
+    },
+    "connected helper Macs": {
+      "writers": "app/services/transport/HubService.java",
+      "guard": "a concurrent set, app/services/transport/HubService.java:22",
+      "verdict": "guarded"
+    },
+    "bytes and record number going out on a connection": {
+      "writers": "app/services/transport/SessionService.java, app/services/transport/HubService.java",
+      "guard": "one lock per connection held for a whole message, app/services/transport/SessionService.java:77, and the seat byte goes out before the session starts either",
+      "verdict": "guarded"
+    },
+    "bytes and record number coming in on a connection": {
+      "writers": "app/services/transport/ChannelService.java",
+      "guard": "one reader, app/services/transport/SessionService.java:54",
+      "verdict": "one writer"
+    },
+    "log file": {
+      "writers": "app/services/logs/LogService.java",
+      "guard": "synchronized inside a process, app/services/logs/LogService.java:21; two processes can only collide in the instant the file passes 1 MB, and lose old diagnostic lines",
+      "verdict": "harmless"
+    },
+    "pairing file": {
+      "writers": "app/services/pairings/PairingService.java",
+      "guard": "written only by a command a person types or the first start on a PC, app/Copyfruit.java:74; a start that reads it half written stops and is started again by launchd, app/services/startup/StartupService.java:118",
+      "verdict": "harmless"
+    },
+    "running lock": {
+      "writers": "app/Copyfruit.java",
+      "guard": "an exclusive file lock held for the whole run, app/Copyfruit.java:83",
+      "verdict": "guarded"
+    },
+    "running process number": {
+      "writers": "app/services/startup/StartupService.java",
+      "guard": "written only under the running lock, app/Copyfruit.java:88; an install that misses it leaves the old program until the next sign-in",
+      "verdict": "harmless"
+    },
+    "installed program and sign-in entry": {
+      "writers": "app/services/startup/StartupService.java",
+      "guard": "a person runs one command at a time, app/Copyfruit.java:45",
+      "verdict": "one writer"
+    },
+    "time a copy is offered until": {
+      "writers": "app/services/clipboards/MacClipboardService.java",
+      "guard": "volatile, and written only inside the sync lock, app/services/clipboards/MacClipboardService.java:32",
+      "verdict": "one writer"
+    },
+    "macOS user activity number": {
+      "writers": "app/services/clipboards/ObjectiveCService.java",
+      "guard": "synchronized, app/services/clipboards/ObjectiveCService.java:116",
+      "verdict": "guarded"
+    },
+    "Objective-C selector cache": {
+      "writers": "app/services/clipboards/ObjectiveCService.java",
+      "guard": "a concurrent map whose values never differ, app/services/clipboards/ObjectiveCService.java:32",
+      "verdict": "guarded"
+    },
+    "last connection problem": {
+      "writers": "app/services/transport/LinkService.java",
+      "guard": "app/services/transport/LinkService.java:26",
+      "verdict": "one writer"
+    }
+  },
+  "kept": {},
+  "misses": [],
+  "seal": "a3faf4c603ca"
+}

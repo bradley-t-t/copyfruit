@@ -1,7 +1,7 @@
 package services.transport;
 
 import constants.transport.TransportConstants;
-import models.clips.ClipModel;
+import models.clips.Clip;
 import services.files.ReceivedFileService;
 
 import java.io.DataInputStream;
@@ -32,28 +32,33 @@ public final class ClipTransferService {
     }
 
     /// Throws IOException before sending anything when the copy is too large or cannot be read.
-    public void send(ClipModel clip, DataOutputStream output, Runnable begin) throws IOException {
-        List<Entry> entries = entries(clip.files());
-        begin.run();
-        writeForm(output, clip.text() == null ? null : clip.text().getBytes(StandardCharsets.UTF_8));
-        writeForm(output, clip.html() == null ? null : clip.html().getBytes(StandardCharsets.UTF_8));
-        writeForm(output, clip.rtf());
-        writeForm(output, clip.png());
-        output.writeInt(entries.size());
-        for (Entry entry : entries) {
-            output.writeUTF(entry.relative());
-            output.writeLong(entry.size());
-            if (entry.size() >= 0) writeFile(output, entry);
+    public void send(Clip clip, DataOutputStream output, Runnable begin) throws IOException {
+        List<Path> held = received.hold(clip.files());
+        try {
+            List<Entry> entries = entries(clip.files());
+            begin.run();
+            writeForm(output, clip.text() == null ? null : clip.text().getBytes(StandardCharsets.UTF_8));
+            writeForm(output, clip.html() == null ? null : clip.html().getBytes(StandardCharsets.UTF_8));
+            writeForm(output, clip.rtf());
+            writeForm(output, clip.png());
+            output.writeInt(entries.size());
+            for (Entry entry : entries) {
+                output.writeUTF(entry.relative());
+                output.writeLong(entry.size());
+                if (entry.size() >= 0) writeFile(output, entry);
+            }
+            output.flush();
+        } finally {
+            held.forEach(received::finish);
         }
-        output.flush();
     }
 
-    public ClipModel receive(DataInputStream input) throws IOException {
+    public Clip receive(DataInputStream input) throws IOException {
         byte[] text = readForm(input);
         byte[] html = readForm(input);
         byte[] rtf = readForm(input);
         byte[] png = readForm(input);
-        return new ClipModel(text == null ? null : new String(text, StandardCharsets.UTF_8),
+        return new Clip(text == null ? null : new String(text, StandardCharsets.UTF_8),
                 html == null ? null : new String(html, StandardCharsets.UTF_8), rtf, png, readFiles(input));
     }
 
@@ -62,24 +67,36 @@ public final class ClipTransferService {
         if (count == 0) return List.of();
         if (count < 0 || count > TransportConstants.MAX_FILES) throw new IOException("Too many files");
         Path copy = received.begin();
-        Set<Path> roots = new LinkedHashSet<>();
-        long total = 0;
-        for (int i = 0; i < count; i++) {
-            Path target = ReceivedFileService.place(copy, input.readUTF());
-            roots.add(copy.resolve(copy.relativize(target).getName(0)));
-            long size = input.readLong();
-            if (size < 0) {
-                Files.createDirectories(target);
-                continue;
+        try {
+            Set<Path> roots = new LinkedHashSet<>();
+            long total = 0;
+            for (int i = 0; i < count; i++) {
+                Path target = ReceivedFileService.place(copy, input.readUTF());
+                roots.add(copy.resolve(copy.relativize(target).getName(0)));
+                long size = input.readLong();
+                if (size < 0) {
+                    Files.createDirectories(target);
+                    continue;
+                }
+                total += size;
+                if (total > TransportConstants.MAX_FILE_BYTES) throw new IOException("The copy is too large");
+                Files.createDirectories(target.getParent());
+                try (OutputStream file = Files.newOutputStream(target)) {
+                    pass(input, file, size);
+                }
             }
-            total += size;
-            if (total > TransportConstants.MAX_FILE_BYTES) throw new IOException("The copy is too large");
-            Files.createDirectories(target.getParent());
-            try (OutputStream file = Files.newOutputStream(target)) {
-                pass(input, file, size);
+            return List.copyOf(roots);
+        } catch (IOException | RuntimeException e) {
+            // A part folder would count as the newest copy and push out the one still in use.
+            try {
+                ReceivedFileService.delete(copy);
+            } catch (IOException problem) {
+                e.addSuppressed(problem);
             }
+            throw e;
+        } finally {
+            received.finish(copy);
         }
-        return List.copyOf(roots);
     }
 
     private static List<Entry> entries(List<Path> files) throws IOException {

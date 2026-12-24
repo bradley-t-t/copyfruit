@@ -1,7 +1,7 @@
 package services.transport;
 
 import constants.transport.TransportConstants;
-import models.clips.ClipModel;
+import models.clips.Clip;
 import services.clipboards.ClipSyncService;
 import services.logs.LogService;
 
@@ -42,9 +42,9 @@ public final class SessionService {
         run(channel, null);
     }
 
-    private void run(ChannelService channel, Predicate<ClipModel> outgoing) throws IOException {
+    private void run(ChannelService channel, Predicate<Clip> outgoing) throws IOException {
         ReentrantLock writing = new ReentrantLock();
-        Consumer<ClipModel> sender = clip -> {
+        Consumer<Clip> sender = clip -> {
             if (outgoing.test(clip)) send(channel, writing, clip);
         };
         Thread heartbeat = Thread.ofVirtual().name("heartbeat").start(() -> beat(channel, writing));
@@ -54,7 +54,8 @@ public final class SessionService {
                 int kind = channel.input().readUnsignedByte();
                 if (kind == HEARTBEAT) continue;
                 if (kind != CLIP) throw new IOException("Unknown message");
-                apply(transfer.receive(channel.input()));
+                ClipSyncService.Arrival arrival = sync.arriving(outgoing != null);
+                apply(transfer.receive(channel.input()), arrival);
             }
         } finally {
             sync.disconnect(sender);
@@ -63,15 +64,15 @@ public final class SessionService {
         }
     }
 
-    private void apply(ClipModel clip) {
+    private void apply(Clip clip, ClipSyncService.Arrival arrival) {
         try {
-            sync.apply(clip);
+            sync.apply(clip, arrival);
         } catch (IllegalStateException e) {
             log.write("could not place a copy: " + e.getMessage());
         }
     }
 
-    private void send(ChannelService channel, ReentrantLock writing, ClipModel clip) {
+    private void send(ChannelService channel, ReentrantLock writing, Clip clip) {
         boolean[] begun = {false};
         writing.lock();
         try {

@@ -7,7 +7,9 @@ import java.nio.file.Path;
 import java.nio.file.SimpleFileVisitor;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Stream;
 
 /// Holds copied files on the receiving computer until newer ones replace them.
@@ -15,20 +17,56 @@ public final class ReceivedFileService {
     private static final int KEPT = 2;
     private static final String FORBIDDEN = "[<>:\"|?*\\\\/\\p{Cntrl}]";
     private final Path folder;
+    private final Set<Path> busy = new HashSet<>();
 
     public ReceivedFileService(Path folder) {
         this.folder = folder.resolve("received");
     }
 
-    /// Makes an empty folder for one copy, and removes all but the newest few before it.
+    /// Makes an empty folder for one copy, and removes all but the newest few before it. The folder
+    /// is safe from later calls until finish is called with it.
     public Path begin() throws IOException {
         Files.createDirectories(folder);
-        try (Stream<Path> found = Files.list(folder)) {
-            List<Path> older = found.sorted(Comparator.comparing(Path::getFileName).reversed()).skip(KEPT - 1L).toList();
-            for (Path copy : older) delete(copy);
+        List<Path> older;
+        Path copy;
+        synchronized (busy) {
+            try (Stream<Path> found = Files.list(folder)) {
+                older = found.filter(path -> !busy.contains(path))
+                        .sorted(Comparator.comparing(Path::getFileName).reversed()).skip(KEPT - 1L).toList();
+            }
+            // Names sort by age because the clock has a fixed number of digits.
+            copy = Files.createTempDirectory(folder, System.currentTimeMillis() + "-");
+            busy.add(copy);
+            busy.addAll(older);
         }
-        // Names sort by age because the clock has a fixed number of digits.
-        return Files.createTempDirectory(folder, System.currentTimeMillis() + "-");
+        try {
+            for (Path old : older) delete(old);
+        } catch (IOException e) {
+            Files.deleteIfExists(copy);
+            finish(copy);
+            throw e;
+        } finally {
+            synchronized (busy) {
+                older.forEach(busy::remove);
+            }
+        }
+        return copy;
+    }
+
+    /// Protects the received folders these files sit in while they are sent. Call finish with each.
+    public List<Path> hold(List<Path> files) {
+        List<Path> copies = files.stream().filter(file -> file.startsWith(folder) && !file.equals(folder))
+                .map(file -> folder.resolve(folder.relativize(file).getName(0))).distinct().toList();
+        synchronized (busy) {
+            busy.addAll(copies);
+        }
+        return copies;
+    }
+
+    public void finish(Path copy) {
+        synchronized (busy) {
+            busy.remove(copy);
+        }
     }
 
     /// Turns a sender's relative path into one inside the copy's folder. Each part is cleaned, so

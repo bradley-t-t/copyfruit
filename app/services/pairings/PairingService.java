@@ -1,6 +1,6 @@
 package services.pairings;
 
-import models.pairings.PairingModel;
+import models.pairings.Pairing;
 
 import java.io.IOException;
 import java.io.Reader;
@@ -23,19 +23,19 @@ public final class PairingService {
         this.file = folder.resolve("pairing.properties");
     }
 
-    public Optional<PairingModel> load() throws IOException {
+    public Optional<Pairing> load() throws IOException {
         if (!Files.exists(file)) return Optional.empty();
         Properties saved = new Properties();
         try (Reader reader = Files.newBufferedReader(file)) {
             saved.load(reader);
         }
-        PairingModel pairing = new PairingModel(saved.getProperty("host"), Integer.parseInt(saved.getProperty("port")),
+        Pairing pairing = new Pairing(saved.getProperty("host"), Integer.parseInt(saved.getProperty("port")),
                 HexFormat.of().parseHex(saved.getProperty("secret")), null);
         String proxy = saved.getProperty("proxy");
         return Optional.of(proxy == null ? pairing : pairing.withProxy(proxy));
     }
 
-    public void save(PairingModel pairing) throws IOException {
+    public void save(Pairing pairing) throws IOException {
         Properties saved = new Properties();
         saved.setProperty("host", pairing.host());
         saved.setProperty("port", Integer.toString(pairing.port()));

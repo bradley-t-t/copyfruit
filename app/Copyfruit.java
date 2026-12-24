@@ -1,5 +1,5 @@
 import constants.transport.TransportConstants;
-import models.pairings.PairingModel;
+import models.pairings.Pairing;
 import services.clipboards.ClipSyncService;
 import services.clipboards.ClipboardService;
 import services.clipboards.MacClipboardService;
@@ -43,7 +43,7 @@ public final class Copyfruit {
         switch (command) {
             case "pair" -> pair(pairings, args);
             case "install" -> {
-                PairingModel pairing = pairing(pairings);
+                Pairing pairing = pairing(pairings);
                 new StartupService(folder, IS_WINDOWS).install();
                 System.out.println(IS_WINDOWS ? "Pairing code: " + pairing.code() : "Copyfruit is running.");
             }
@@ -58,26 +58,26 @@ public final class Copyfruit {
             System.out.println(USAGE);
             return;
         }
-        PairingModel pairing = PairingModel.fromCode(args[1]);
+        Pairing pairing = Pairing.fromCode(args[1]);
         if (args.length > 2) pairing = pairing.withHost(args[2]);
         if (args.length > 3) pairing = pairing.withProxy(args[3]);
         pairings.save(pairing);
         System.out.println("Paired.");
     }
 
-    private static PairingModel pairing(PairingService pairings) throws IOException {
-        Optional<PairingModel> saved = pairings.load();
+    private static Pairing pairing(PairingService pairings) throws IOException {
+        Optional<Pairing> saved = pairings.load();
         if (IS_WINDOWS) {
             String address = PairingService.localAddress();
             if (saved.isPresent()) return saved.get().withHost(address);
-            PairingModel made = PairingModel.create(address, TransportConstants.DEFAULT_PORT);
+            Pairing made = Pairing.create(address, TransportConstants.DEFAULT_PORT);
             pairings.save(made);
             return made;
         }
         return saved.orElseThrow(() -> new IllegalStateException("Run copyfruit pair with the code from the PC first"));
     }
 
-    private static void run(Path folder, PairingModel pairing) throws Exception {
+    private static void run(Path folder, Pairing pairing) throws Exception {
         LogService log = new LogService(folder);
         try (FileChannel only = FileChannel.open(folder.resolve("running.lock"), StandardOpenOption.CREATE, StandardOpenOption.WRITE)) {
             FileLock held = only.tryLock();
@@ -87,7 +87,7 @@ public final class Copyfruit {
             }
             new StartupService(folder, IS_WINDOWS).announce();
             ClipboardService clipboard = IS_WINDOWS ? new WindowsClipboardService() : new MacClipboardService();
-            ClipSyncService sync = new ClipSyncService(clipboard, log);
+            ClipSyncService sync = new ClipSyncService(clipboard, log, IS_WINDOWS);
             sync.start();
             SessionService session = new SessionService(sync, new ClipTransferService(new ReceivedFileService(folder)), log);
             if (IS_WINDOWS) {

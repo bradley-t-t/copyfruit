@@ -10,6 +10,8 @@ public final class TransportConstants {
     public static final int WATCH_INTERVAL = 100;
     /// Apple also stops offering a copy to other devices after two minutes.
     public static final int CLIP_LIFETIME = 120_000;
+    /// A copy that arrives this soon after a send may have been made before that send got there.
+    public static final int CROSSING_LIMIT = 2_000;
     public static final int MAX_FORM_BYTES = 256 * 1024 * 1024;
     public static final long MAX_FILE_BYTES = 1024L * 1024 * 1024;
     public static final int MAX_FILES = 10_000;
