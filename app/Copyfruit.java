@@ -6,7 +6,7 @@ import services.transport.HubService;
 import services.transport.LinkService;
 
 /// Entry point. Picks the clipboard for the host operating system, then runs the hub on
-/// Windows or the link on a Mac. Both halves are stubs today; see agents/Project.md.
+/// Windows or the link on a Mac. Both halves are stubs today; see .agents/Project.md.
 public final class Copyfruit {
     private Copyfruit() {
     }
