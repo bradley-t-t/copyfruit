@@ -1,0 +1,110 @@
+name: Release
+
+# A version in build.gradle.kts with no release yet is built for each system
+# and released from main. A pull request builds it and releases nothing.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: release-${{ github.ref }}
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.read.outputs.version }}
+      is-new: ${{ steps.read.outputs.is-new }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: read
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' build.gradle.kts)
+          test -n "$version"
+          tags=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[].tag_name')
+          grep -qxF "v$version" <<<"$tags" && is_new=false || is_new=true
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "is-new=$is_new" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: version
+    if: needs.version.outputs.is-new == 'true'
+    strategy:
+      matrix:
+        include:
+          - { runner: macos-26, system: mac-apple-silicon }
+          - { runner: macos-26-intel, system: mac-intel }
+          - { runner: windows-latest, system: windows }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    env:
+      ARCHIVE: Copyfruit-${{ needs.version.outputs.version }}-${{ matrix.system }}.zip
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: 25
+      - run: ./gradlew packageApp
+      - name: Start the app and pack it
+        run: |
+          cd build/app
+          if [ "$RUNNER_OS" = Windows ]; then
+            ./Copyfruit/copyfruit-cli.exe | grep 'On the PC'
+            7z a "$ARCHIVE" Copyfruit
+          else
+            ./Copyfruit.app/Contents/MacOS/Copyfruit | grep 'On the PC'
+            codesign --verify --deep --strict Copyfruit.app
+            ditto -c -k --keepParent Copyfruit.app "$ARCHIVE"
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.system }}
+          path: build/app/${{ env.ARCHIVE }}
+          if-no-files-found: error
+
+  release:
+    needs: [version, build]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          merge-multiple: true
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          cat > notes.txt <<'NOTES'
+          Java is included. Set up the PC first.
+
+          **Windows PC**
+
+          1. Unzip `Copyfruit-VERSION-windows.zip` and move the `Copyfruit` folder to where it will stay.
+          2. In that folder, open a terminal and run `.\copyfruit-cli.exe install`. It prints a pairing code.
+
+          **Mac**
+
+          1. Unzip the file for your Mac, `mac-apple-silicon` or `mac-intel`, and move `Copyfruit.app` to Applications.
+          2. Copyfruit is not notarized by Apple, so macOS blocks it at first. Open it once, then choose Open Anyway in System Settings > Privacy & Security.
+          3. In Terminal, run `/Applications/Copyfruit.app/Contents/MacOS/Copyfruit pair <code>` with the PC's code, then the same command with `install` in place of `pair <code>`.
+          4. To copy files from an iPhone or another Mac, turn on Full Disk Access for Copyfruit in System Settings > Privacy & Security.
+          NOTES
+          sed -i "s/VERSION/$VERSION/" notes.txt
+          sha256sum Copyfruit-*.zip > SHA256SUMS.txt
+          gh release create "v$VERSION" Copyfruit-*.zip SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --title "Copyfruit $VERSION" --notes-file notes.txt
