@@ -29,8 +29,10 @@ public final class PairingService {
         try (Reader reader = Files.newBufferedReader(file)) {
             saved.load(reader);
         }
-        return Optional.of(new PairingModel(saved.getProperty("host"), Integer.parseInt(saved.getProperty("port")),
-                HexFormat.of().parseHex(saved.getProperty("secret"))));
+        PairingModel pairing = new PairingModel(saved.getProperty("host"), Integer.parseInt(saved.getProperty("port")),
+                HexFormat.of().parseHex(saved.getProperty("secret")), null);
+        String proxy = saved.getProperty("proxy");
+        return Optional.of(proxy == null ? pairing : pairing.withProxy(proxy));
     }
 
     public void save(PairingModel pairing) throws IOException {
@@ -38,6 +40,9 @@ public final class PairingService {
         saved.setProperty("host", pairing.host());
         saved.setProperty("port", Integer.toString(pairing.port()));
         saved.setProperty("secret", HexFormat.of().formatHex(pairing.secret()));
+        if (pairing.proxy() != null) {
+            saved.setProperty("proxy", pairing.proxy().getHostString() + ":" + pairing.proxy().getPort());
+        }
         Files.deleteIfExists(file);
         if (file.getFileSystem().supportedFileAttributeViews().contains("posix")) {
             Files.createFile(file, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));

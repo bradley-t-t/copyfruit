@@ -11,8 +11,9 @@ import java.io.UncheckedIOException;
 import java.nio.file.AccessDeniedException;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 
-/// Carries copies both ways over one connection until it drops.
+/// Carries copies over one connection until it drops.
 public final class SessionService {
     private static final int HEARTBEAT = 0;
     private static final int CLIP = 1;
@@ -26,13 +27,29 @@ public final class SessionService {
         this.log = log;
     }
 
-    /// Returns only by throwing, when the other computer goes away.
-    public void run(ChannelService channel) throws IOException {
+    /// Carries every copy both ways. Returns only by throwing, when the other computer goes away.
+    public void carry(ChannelService channel) throws IOException {
+        run(channel, clip -> true);
+    }
+
+    /// Sends only the files copied on this Mac, which macOS lets no other Mac open.
+    public void sendFiles(ChannelService channel) throws IOException {
+        run(channel, clip -> !clip.files().isEmpty() && !clip.isRelayed());
+    }
+
+    /// Takes copies and sends none back.
+    public void receive(ChannelService channel) throws IOException {
+        run(channel, null);
+    }
+
+    private void run(ChannelService channel, Predicate<ClipModel> outgoing) throws IOException {
         ReentrantLock writing = new ReentrantLock();
-        Consumer<ClipModel> sender = clip -> send(channel, writing, clip);
+        Consumer<ClipModel> sender = clip -> {
+            if (outgoing.test(clip)) send(channel, writing, clip);
+        };
         Thread heartbeat = Thread.ofVirtual().name("heartbeat").start(() -> beat(channel, writing));
         try {
-            sync.connect(sender);
+            if (outgoing != null) sync.connect(sender);
             while (true) {
                 int kind = channel.input().readUnsignedByte();
                 if (kind == HEARTBEAT) continue;

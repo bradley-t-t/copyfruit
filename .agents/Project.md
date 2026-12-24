@@ -8,9 +8,9 @@ Copyfruit is a shared clipboard that adds a Windows PC to Apple's Universal Clip
 - The PC does not join Universal Clipboard itself. That needs keys lifted from a Mac with its system protection off, and a radio link Windows cannot make.
 - Apple offers a Mac's copies to other devices only while someone is using that Mac. `MacClipboardService` declares user activity for two minutes after each copy from the PC; without it the iPhone gets nothing from an idle Mac.
 - Never mark what is written on the Mac as current-host-only. That stops Apple passing it on.
-- One Mac carries copies at a time. A second linked Mac waits and takes over when the first leaves.
+- One Mac carries every copy. A second linked Mac sends only the files copied on it, and takes over when the first stays away for ten seconds.
 - Apple drops some copies made within about two seconds of each other. Leave five seconds between copies when measuring.
-- macOS opens a file copied on another Apple device only to an app with Full Disk Access. Text and images need no permission.
+- macOS opens a file copied on another Apple device only to an app with Full Disk Access. Link each Mac whose files should reach the PC, so no Mac has to open another's. Text and images need no permission.
 - Copies a password manager marks private are skipped on both systems. Never log clipboard contents.
 
 ## Layout
@@ -25,7 +25,7 @@ Copyfruit is a shared clipboard that adds a Windows PC to Apple's Universal Clip
 
 - `./gradlew build` compiles and checks. Gradle fetches Java 25 when it is missing.
 - `./gradlew packageApp` builds a self-contained app in `build/app`. On a Mac, pass `-Psign=<identity>` so Full Disk Access survives an update.
-- On the PC, `copyfruit install` starts it and prints a pairing code. On the Mac, `copyfruit pair <code>`, then `copyfruit install`. Give the PC's name after the code when its address changes.
+- On the PC, `copyfruit install` starts it and prints a pairing code. On the Mac, `copyfruit pair <code>`, then `copyfruit install`. Give the PC's name after the code when its address changes, and a SOCKS proxy after that when the PC is only reachable through one.
 - On the PC, start it from the signed-in desktop. A remote shell has a clipboard of its own.
 
 ## Contributing

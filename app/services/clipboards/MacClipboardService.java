@@ -19,6 +19,7 @@ public final class MacClipboardService implements ClipboardService {
     private static final String HTML = "public.html";
     private static final String RTF = "public.rtf";
     private static final String PNG = "public.png";
+    private static final String RELAYED = "com.apple.is-remote-clipboard";
     private static final String FILE = "public.file-url";
     private static final List<String> OTHER_IMAGES = List.of("public.tiff", "public.jpeg", "public.heic", "public.heif");
     private static final Set<String> PRIVATE = Set.of("org.nspasteboard.ConcealedType",
@@ -44,10 +45,11 @@ public final class MacClipboardService implements ClipboardService {
         return mac.pooled(() -> {
             Set<String> types = settledTypes();
             if (types.stream().anyMatch(PRIVATE::contains)) return Optional.empty();
+            boolean isRelayed = types.contains(RELAYED);
             List<Path> files = types.contains(FILE) ? files() : List.of();
             ClipModel clip = files.isEmpty()
-                    ? new ClipModel(string(types, TEXT), string(types, HTML), bytes(types, RTF), image(types), null)
-                    : ClipModel.ofFiles(files);
+                    ? new ClipModel(string(types, TEXT), string(types, HTML), bytes(types, RTF), image(types), null, isRelayed)
+                    : ClipModel.ofFiles(files, isRelayed);
             return clip.isEmpty() ? Optional.empty() : Optional.of(clip);
         });
     }

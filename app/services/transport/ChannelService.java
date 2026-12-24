@@ -31,7 +31,7 @@ import java.util.Arrays;
 /// secret, so only a paired device can read or write, and an old recording stays unreadable even
 /// if the secret leaks later.
 public final class ChannelService implements AutoCloseable {
-    private static final byte[] MAGIC = "COPYFRUIT1".getBytes(StandardCharsets.US_ASCII);
+    private static final byte[] MAGIC = "COPYFRUIT2".getBytes(StandardCharsets.US_ASCII);
     private static final int PUBLIC_KEY_BYTES = 44;
     private static final int RECORD_BYTES = 64 * 1024;
     private static final int TAG_BYTES = 16;
