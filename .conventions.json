@@ -1,0 +1,9 @@
+{
+  "src": ["app"],
+  "entry": ["app/Copyfruit.java"],
+  "acronyms": ["PC", "AWDL", "BLE", "IDS", "MDNS", "TLS"],
+  "names": ["Trenton", "Taylor", "Bradley"],
+  "business": ["Copyfruit"],
+  "keep": [],
+  "keepWhy": {}
+}

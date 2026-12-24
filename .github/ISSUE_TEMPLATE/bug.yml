@@ -1,0 +1,17 @@
+name: Bug
+description: Something does not work.
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you expected, and what happened instead.
+    validations:
+      required: true
+  - type: input
+    id: devices
+    attributes:
+      label: Devices
+      description: The devices involved and their operating-system versions.
+    validations:
+      required: true
