@@ -29,3 +29,10 @@ Source lives under `app/`, in layer folders grouped by domain. Files are PascalC
 ## Building
 
 Gradle with a bundled wrapper; a Java 21 toolchain is all that is needed. `./gradlew build` compiles and checks, `./gradlew run` runs on the current machine. The transport is a stub today, so a run only reports which half it would start.
+
+## Contributing
+
+- Open an issue for a bug or an idea: what was expected, what happened, and the devices with their system versions.
+- Report a security problem in an issue that says only that one is waiting, with no details, because a flaw here can expose clipboard contents.
+- Fork, branch from `main`, keep the pull request to one change, and run `./gradlew build` before pushing.
+- Refuse a change that fights Apple's own sync.
