@@ -1,0 +1,19 @@
+package constants.transport;
+
+/// Limits both ends of the connection agree on. Times are in milliseconds.
+public final class TransportConstants {
+    public static final int DEFAULT_PORT = 47823;
+    public static final int CONNECT_TIMEOUT = 5_000;
+    public static final int HEARTBEAT = 3_000;
+    public static final int SILENCE_LIMIT = 10_000;
+    public static final int RETRY_DELAY = 1_000;
+    public static final int WATCH_INTERVAL = 100;
+    /// Apple also stops offering a copy to other devices after two minutes.
+    public static final int CLIP_LIFETIME = 120_000;
+    public static final int MAX_FORM_BYTES = 256 * 1024 * 1024;
+    public static final long MAX_FILE_BYTES = 1024L * 1024 * 1024;
+    public static final int MAX_FILES = 10_000;
+
+    private TransportConstants() {
+    }
+}

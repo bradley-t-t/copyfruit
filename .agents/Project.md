@@ -1,34 +1,32 @@
 # Project
 
-Copyfruit is a cross-platform shared clipboard that adds a Windows PC to Apple's Universal Clipboard. A copy made on an iPhone, a Mac or the PC can be pasted on any of the others, carrying text, rich text, images and files, in both directions, in under two seconds, without replacing or conflicting with Apple's own clipboard.
+Copyfruit is a shared clipboard that adds a Windows PC to Apple's Universal Clipboard. A copy made on an iPhone, a Mac or the PC can be pasted on any of the others, carrying text, formatted text, images and files, in under two seconds for anything the network can move that fast.
 
-## How it is meant to work
+## How it works
 
-- Apple already shares the clipboard between a user's iPhone and Macs. Copyfruit adds the PC to that circle.
-- The PC joins as one of the user's own devices, registered once through a Mac. A Mac is needed only for that one-time setup; afterwards the PC takes part on its own, even when only the PC and iPhone are present.
-- Everything Copyfruit places on an Apple device is marked so Apple's own sync never re-shares it, and every item carries a fingerprint so nothing is ever sent back where it came from. The newest copy wins.
-- A user who has never owned a Mac cannot register with Apple, by Apple's rule, and falls back to an Apple Shortcuts path.
+- One Mac that stays on is linked to the PC over an encrypted connection. Apple's Universal Clipboard carries copies between that Mac, the iPhone and the user's other Macs.
+- The PC does not join Universal Clipboard itself. That needs keys lifted from a Mac with its system protection off, and a radio link Windows cannot make.
+- Apple offers a Mac's copies to other devices only while someone is using that Mac. `MacClipboardService` declares user activity for two minutes after each copy from the PC; without it the iPhone gets nothing from an idle Mac.
+- Never mark what is written on the Mac as current-host-only. That stops Apple passing it on.
+- One Mac carries copies at a time. A second linked Mac waits and takes over when the first leaves.
+- Apple drops some copies made within about two seconds of each other. Leave five seconds between copies when measuring.
+- macOS opens a file copied on another Apple device only to an app with Full Disk Access. Text and images need no permission.
+- Copies a password manager marks private are skipped on both systems. Never log clipboard contents.
 
 ## Layout
 
-Source lives under `app/`, in layer folders grouped by domain. Files are PascalCase with one suffix that says what they are.
+- `app/Copyfruit.java` is the entry point and the command line.
+- `app/services/clipboards/` reads and writes each system's clipboard through Java's foreign function API. `ClipSyncService` watches for copies and stops echoes.
+- `app/services/transport/` is the connection: `HubService` listens on the PC, `LinkService` joins from the Mac, `ChannelService` encrypts, `ClipTransferService` is the wire format. A change to the wire format changes the name `ChannelService` opens with.
+- `app/services/startup/` installs the program and starts it at sign-in.
+- The log and pairing are in `~/Library/Application Support/Copyfruit` on a Mac and `%LOCALAPPDATA%\Copyfruit` on the PC.
 
-- `app/Copyfruit.java` is the entry point: it picks the host clipboard and runs the hub (Windows) or the link (Mac).
-- `app/models/clips/` holds the data, starting with `ClipModel`, one clipboard item and its fingerprint.
-- `app/services/clipboards/` reads and writes each operating system's clipboard: `ClipboardService` is the contract, with a `MacClipboardService` and a `WindowsClipboardService`.
-- `app/services/transport/` moves copies between devices: `HubService` on the PC, `LinkService` on a Mac.
+## Building and running
 
-## Order of work
-
-1. Prove the hardest unknowns on real hardware before building: that the PC can join as a device, and that each direction lands in under two seconds.
-2. Build text copying between the PC and a Mac.
-3. Add rich text, images and files.
-4. Add the Shortcuts fallback for people with no Mac.
-5. Start by itself at sign-in and reconnect after sleep.
-
-## Building
-
-Gradle with a bundled wrapper; a Java 21 toolchain is all that is needed. `./gradlew build` compiles and checks, `./gradlew run` runs on the current machine. The transport is a stub today, so a run only reports which half it would start.
+- `./gradlew build` compiles and checks. Gradle fetches Java 25 when it is missing.
+- `./gradlew packageApp` builds a self-contained app in `build/app`. On a Mac, pass `-Psign=<identity>` so Full Disk Access survives an update.
+- On the PC, `copyfruit install` starts it and prints a pairing code. On the Mac, `copyfruit pair <code>`, then `copyfruit install`. Give the PC's name after the code when its address changes.
+- On the PC, start it from the signed-in desktop. A remote shell has a clipboard of its own.
 
 ## Contributing
 

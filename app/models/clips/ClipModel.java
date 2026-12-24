@@ -1,38 +1,70 @@
 package models.clips;
 
-import java.util.Arrays;
+import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
+import java.util.List;
 
-/// One clipboard item carried between devices: its kind, its bytes, when it was copied, and a
-/// fingerprint used to drop echoes so an item is never sent back where it came from.
-public record ClipModel(Kind kind, byte[] bytes, long copiedAtMillis, String fingerprint) {
+/// One copy carried between devices, in every form the source offered. Text uses plain line
+/// feeds and images are PNG on both sides. Any form may be null, and files may be empty.
+public record ClipModel(String text, String html, byte[] rtf, byte[] png, List<Path> files) {
 
-    public enum Kind {
-        TEXT,
-        RICH_TEXT,
-        IMAGE,
-        FILE
+    public ClipModel {
+        files = files == null ? List.of() : List.copyOf(files);
     }
 
-    public int size() {
-        return bytes == null ? 0 : bytes.length;
+    public static ClipModel ofFiles(List<Path> files) {
+        return new ClipModel(null, null, null, null, files);
     }
 
-    @Override
-    public boolean equals(Object other) {
-        return other instanceof ClipModel clip && fingerprint.equals(clip.fingerprint);
+    public boolean isEmpty() {
+        return (text == null || text.isEmpty()) && html == null && rtf == null && png == null && files.isEmpty();
     }
 
-    @Override
-    public int hashCode() {
-        return fingerprint.hashCode();
+    /// Identifies the content, so the same copy seen twice is carried once.
+    public String fingerprint() {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            add(digest, text == null ? null : text.getBytes(StandardCharsets.UTF_8));
+            add(digest, html == null ? null : html.getBytes(StandardCharsets.UTF_8));
+            add(digest, rtf);
+            add(digest, png);
+            for (Path file : files) {
+                add(digest, file.toString().getBytes(StandardCharsets.UTF_8));
+                add(digest, stamp(file).getBytes(StandardCharsets.UTF_8));
+            }
+            return HexFormat.of().formatHex(digest.digest());
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
-    @Override
-    public String toString() {
-        return "ClipModel[" + kind + ", " + size() + " bytes, " + fingerprint + "]";
+    /// Names the forms present, never their contents, so it is safe to log.
+    public String describe() {
+        StringBuilder forms = new StringBuilder();
+        if (text != null) forms.append(" text:").append(text.length());
+        if (html != null) forms.append(" html:").append(html.length());
+        if (rtf != null) forms.append(" rtf:").append(rtf.length);
+        if (png != null) forms.append(" image:").append(png.length);
+        if (!files.isEmpty()) forms.append(" files:").append(files.size());
+        return forms.isEmpty() ? "empty" : forms.substring(1);
     }
 
-    public byte[] bytes() {
-        return bytes == null ? new byte[0] : Arrays.copyOf(bytes, bytes.length);
+    private static void add(MessageDigest digest, byte[] part) {
+        digest.update(ByteBuffer.allocate(4).putInt(part == null ? -1 : part.length).flip());
+        if (part != null) digest.update(part);
+    }
+
+    private static String stamp(Path file) {
+        try {
+            return Files.size(file) + "@" + Files.getLastModifiedTime(file).toMillis();
+        } catch (IOException e) {
+            return "";
+        }
     }
 }

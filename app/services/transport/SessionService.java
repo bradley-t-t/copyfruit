@@ -1,0 +1,115 @@
+package services.transport;
+
+import constants.transport.TransportConstants;
+import models.clips.ClipModel;
+import services.clipboards.ClipSyncService;
+import services.logs.LogService;
+
+import java.io.DataOutputStream;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.AccessDeniedException;
+import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Consumer;
+
+/// Carries copies both ways over one connection until it drops.
+public final class SessionService {
+    private static final int HEARTBEAT = 0;
+    private static final int CLIP = 1;
+    private final ClipSyncService sync;
+    private final ClipTransferService transfer;
+    private final LogService log;
+
+    public SessionService(ClipSyncService sync, ClipTransferService transfer, LogService log) {
+        this.sync = sync;
+        this.transfer = transfer;
+        this.log = log;
+    }
+
+    /// Returns only by throwing, when the other computer goes away.
+    public void run(ChannelService channel) throws IOException {
+        ReentrantLock writing = new ReentrantLock();
+        Consumer<ClipModel> sender = clip -> send(channel, writing, clip);
+        Thread heartbeat = Thread.ofVirtual().name("heartbeat").start(() -> beat(channel, writing));
+        try {
+            sync.connect(sender);
+            while (true) {
+                int kind = channel.input().readUnsignedByte();
+                if (kind == HEARTBEAT) continue;
+                if (kind != CLIP) throw new IOException("Unknown message");
+                apply(transfer.receive(channel.input()));
+            }
+        } finally {
+            sync.disconnect(sender);
+            heartbeat.interrupt();
+            channel.close();
+        }
+    }
+
+    private void apply(ClipModel clip) {
+        try {
+            sync.apply(clip);
+        } catch (IllegalStateException e) {
+            log.write("could not place a copy: " + e.getMessage());
+        }
+    }
+
+    private void send(ChannelService channel, ReentrantLock writing, ClipModel clip) {
+        boolean[] begun = {false};
+        writing.lock();
+        try {
+            transfer.send(clip, channel.output(), () -> {
+                begun[0] = true;
+                announce(channel.output());
+            });
+            log.write("sent " + clip.describe());
+        } catch (IOException | UncheckedIOException e) {
+            log.write("could not send a copy: " + e.getMessage() + (isRefused(e)
+                    ? " (macOS opens files from other Apple devices only to apps with Full Disk Access)" : ""));
+            // Half a copy is on the wire, so the only way back in step is a new connection.
+            if (begun[0]) close(channel);
+        } finally {
+            writing.unlock();
+        }
+    }
+
+    /// macOS reports a missing permission as a plain error, not as access denied.
+    private static boolean isRefused(Exception e) {
+        return e instanceof AccessDeniedException || e.getMessage() != null && e.getMessage().endsWith("Operation not permitted");
+    }
+
+    private static void announce(DataOutputStream output) {
+        try {
+            output.writeByte(CLIP);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    private static void beat(ChannelService channel, ReentrantLock writing) {
+        try {
+            while (true) {
+                Thread.sleep(TransportConstants.HEARTBEAT);
+                writing.lock();
+                try {
+                    channel.output().writeByte(HEARTBEAT);
+                    channel.output().flush();
+                } finally {
+                    writing.unlock();
+                }
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } catch (IOException e) {
+            close(channel);
+        }
+    }
+
+    private static void close(ChannelService channel) {
+        try {
+            channel.close();
+        } catch (IOException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+}
