@@ -1,18 +1,30 @@
 name: CI
 
+# Every repo carries this file unchanged as .github/workflows/ci.yml. What it
+# runs lives in TaylorURL/.github under ship/, so a change there reaches every
+# repo at once and no copy can drift.
+
 on:
+  pull_request:
+    branches: [main]
   push:
     branches: [main]
-  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  build:
+  check:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: read
+      deployments: read
+      statuses: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: TaylorURL/.github/ship@main
         with:
-          distribution: temurin
-          java-version: "21"
-      - name: Build
-        run: ./gradlew build --no-daemon
+          token: ${{ github.token }}
