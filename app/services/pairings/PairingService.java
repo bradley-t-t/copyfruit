@@ -1,5 +1,6 @@
 package services.pairings;
 
+import constants.transport.TransportConstants;
 import models.pairings.Pairing;
 
 import java.io.IOException;
@@ -33,6 +34,22 @@ public final class PairingService {
                 HexFormat.of().parseHex(saved.getProperty("secret")), null);
         String proxy = saved.getProperty("proxy");
         return Optional.of(proxy == null ? pairing : pairing.withProxy(proxy));
+    }
+
+    /// The PC's own pairing, made on first use, with the address the PC has now. At sign-in the
+    /// network may not be up yet, and a Mac finds the PC without the address.
+    public Pairing loadOrCreate() throws IOException {
+        Optional<Pairing> saved = load();
+        String address;
+        try {
+            address = localAddress();
+        } catch (IOException e) {
+            address = InetAddress.getLoopbackAddress().getHostAddress();
+        }
+        if (saved.isPresent()) return saved.get().withHost(address);
+        Pairing made = Pairing.create(address, TransportConstants.DEFAULT_PORT);
+        save(made);
+        return made;
     }
 
     public void save(Pairing pairing) throws IOException {

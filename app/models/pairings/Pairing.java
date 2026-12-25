@@ -11,7 +11,7 @@ import java.util.Arrays;
 /// proxy to go through, or null for none.
 public record Pairing(String host, int port, byte[] secret, InetSocketAddress proxy) {
     private static final String ALPHABET = "ABCDEFGHJKMNPQRSTVWXYZ0123456789";
-    private static final int SECRET_BYTES = 16;
+    public static final int SECRET_BYTES = 16;
     private static final int CODE_BYTES = 4 + 2 + SECRET_BYTES;
 
     public static Pairing create(String host, int port) {

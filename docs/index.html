@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Set up Copyfruit</title>
+<meta name="description" content="Set up Copyfruit on a Windows PC and a Mac, so a copy made on an iPhone, a Mac or the PC can be pasted on any of the others.">
+<link rel="canonical" href="https://bradley-t-t.github.io/copyfruit/">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+:root { --paper: #fff; --panel: #f6f4f1; --line: #d9d4cd; --ink: #231f1c; --quiet: #6a625a; --action: #b9520b; --on-action: #fff; color-scheme: light dark; }
+@media (prefers-color-scheme: dark) { :root { --paper: #1b1816; --panel: #27221f; --line: #463f39; --ink: #f4efe9; --quiet: #b8aea3; --action: #f0935a; --on-action: #1b1816; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 17px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+main, header, footer { width: min(100% - 40px, 760px); margin-inline: auto; }
+header { padding-top: 56px; }
+.brand { display: flex; align-items: center; gap: 12px; font-weight: 700; font-size: 20px; }
+.brand img { width: 40px; height: 40px; }
+h1 { font-size: clamp(32px, 6vw, 46px); line-height: 1.1; letter-spacing: -.02em; margin: 28px 0 12px; text-wrap: balance; }
+h2 { font-size: 26px; line-height: 1.2; letter-spacing: -.01em; margin: 0 0 8px; }
+h3 { font-size: 18px; margin: 24px 0 4px; }
+p { margin: 0 0 14px; }
+header p { font-size: 19px; color: var(--quiet); max-width: 60ch; }
+section { padding: 36px 0; border-top: 1px solid var(--line); }
+header + main section:first-child { margin-top: 36px; }
+a { color: var(--action); text-underline-offset: 3px; }
+ul { padding-left: 22px; margin: 0; }
+li { margin-bottom: 6px; }
+.step { display: grid; grid-template-columns: 1fr 290px; gap: 36px; align-items: start; }
+.step img { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 12px; }
+.button { display: inline-block; background: var(--action); color: var(--on-action); text-decoration: none; font: inherit; font-weight: 650; padding: 11px 20px; border: 0; border-radius: 10px; cursor: pointer; }
+.button:hover { filter: brightness(1.08); }
+:focus-visible { outline: 3px solid var(--action); outline-offset: 3px; }
+.line { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; margin-bottom: 12px; }
+code { font: 14px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace; overflow-wrap: anywhere; }
+@media (min-width: 375px) { code span { white-space: nowrap; } }
+.note { color: var(--quiet); font-size: 15px; margin-top: 14px; }
+details:not(:last-child) { border-bottom: 1px solid var(--line); }
+summary { cursor: pointer; font-weight: 650; padding: 14px 0; }
+details > :last-child { margin-bottom: 18px; }
+footer { padding: 28px 0 56px; border-top: 1px solid var(--line); color: var(--quiet); font-size: 15px; }
+@media (max-width: 680px) { code { font-size: 12px; } .step { grid-template-columns: 1fr; gap: 22px; } .step img { max-width: 340px; } header { padding-top: 32px; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><img src="icon.svg" alt="">Copyfruit</div>
+  <h1>Set up your shared clipboard</h1>
+  <p>Copy on an iPhone, a Mac or a Windows PC, and paste on any of the others. Install Copyfruit on the PC, then on the Mac, and connect them with a code.</p>
+</header>
+<main>
+  <section>
+    <h2>Before you start</h2>
+    <ul>
+      <li>A PC with Windows 10 or 11.</li>
+      <li>A Mac with macOS 14 or later that stays on. The PC gets your iPhone and Mac copies through it.</li>
+      <li>Both on the same home or office network.</li>
+      <li>For the iPhone: the Mac and iPhone use the same Apple Account, with Wi-Fi, Bluetooth and <a href="https://support.apple.com/en-us/102430">Handoff</a> on. If you can already copy on one and paste on the other, this part is ready.</li>
+    </ul>
+  </section>
+  <section class="step">
+    <div>
+      <h2>1. Install on the PC</h2>
+      <p>Open the installer and choose Yes when Windows asks for approval.</p>
+      <a class="button" href="https://github.com/bradley-t-t/copyfruit/releases/latest/download/Copyfruit-windows-setup.exe">Download for Windows</a>
+      <p class="note">If you see "Windows protected your PC", choose More info, then Run anyway.</p>
+      <p>Copyfruit opens and shows a code. Leave the window open.</p>
+    </div>
+    <img src="pc.png" width="880" height="816" alt="The Copyfruit window on the PC, showing an eight-digit code">
+  </section>
+  <section>
+    <h2>2. Install on the Mac</h2>
+    <p>Open Terminal: press Command and Space, type Terminal and press Return. Then paste this line and press Return.</p>
+    <div class="line"><code id="command"><span>curl -fsSL </span><wbr><span>https://github.com/bradley-t-t/copyfruit/</span><wbr><span>releases/latest/download/install.sh </span><wbr><span>| sh</span></code></div>
+    <button class="button" id="copy" type="button">Copy the Line</button>
+  </section>
+  <section class="step">
+    <div>
+      <h2>3. Connect them</h2>
+      <p>Copyfruit opens on the Mac. If macOS asks to let it find devices on your local network, choose Allow.</p>
+      <p>Type the code from the PC and choose Connect. When both windows say Connected, you can close them. Copyfruit keeps running and starts by itself when you sign in.</p>
+    </div>
+    <img src="mac.png" width="880" height="722" alt="The Copyfruit window on the Mac, asking for the code">
+  </section>
+  <section>
+    <h2>Files from an iPhone</h2>
+    <p>Text and images need nothing more. The first time you copy a file on an iPhone, Copyfruit opens on the Mac and asks for Full Disk Access, because macOS keeps those files closed to other apps. Choose Open System Settings, turn on Copyfruit, then choose Done and copy the file again.</p>
+    <p>If you have more than one Mac, install Copyfruit on each one you copy files on. Text and images from every Mac arrive without that.</p>
+  </section>
+  <section>
+    <h2>If something is wrong</h2>
+    <details><summary>The Mac cannot find the PC</summary><p>Check that Copyfruit is open on the PC and shows a code, and that both are on the same network. A guest network or a VPN can keep them apart. You can also type the address the PC shows under its code.</p></details>
+    <details><summary>The Mac says it has no network access</summary><p>In System Settings, open Privacy &amp; Security, then Local Network, and turn on Copyfruit.</p></details>
+    <details><summary>The code does not match</summary><p>The PC shows a new code after five wrong tries and each time its window opens. Type the one it shows now.</p></details>
+    <details><summary>It was connected and stopped</summary><p>Open Copyfruit on both. The window says what is missing. The PC has to be on and signed in, and the Mac has to be awake.</p></details>
+    <details><summary>The Mac and PC share copies, but the iPhone does not</summary><p>Copy on the iPhone and paste on the Mac. If that fails, turn Bluetooth, Wi-Fi and Handoff off and on again on both. Copyfruit relies on Apple's own clipboard sharing for the iPhone.</p></details>
+    <details><summary>A copy did not arrive</summary><p>A copy can hold up to 1 GB of files. Copies a password manager marks as private are never sent.</p></details>
+  </section>
+  <section>
+    <h2>Update or remove</h2>
+    <h3>Update</h3>
+    <p>Open Copyfruit. When a new version is out, choose Update at the bottom of the window. Do this on both computers.</p>
+    <h3>Remove from the PC</h3>
+    <p>Uninstall Copyfruit in Settings, under Apps.</p>
+    <h3>Remove from the Mac</h3>
+    <p>Paste this line in Terminal and press Return.</p>
+    <div class="line"><code>/Applications/Copyfruit.app/Contents/MacOS/Copyfruit uninstall &amp;&amp; <wbr>rm -rf /Applications/Copyfruit.app</code></div>
+  </section>
+</main>
+<footer>The connection between the PC and the Mac is encrypted, and copies go straight from one to the other. Copyfruit is open source. <a href="https://github.com/bradley-t-t/copyfruit">See the code</a> or <a href="https://github.com/bradley-t-t/copyfruit/issues">report a problem</a>.</footer>
+<script>
+const button = document.getElementById("copy")
+button.addEventListener("click", async () => {
+  await navigator.clipboard.writeText(document.getElementById("command").textContent)
+  button.textContent = "Copied"
+  setTimeout(() => { button.textContent = "Copy the Line" }, 2000)
+})
+</script>
+</body>
+</html>

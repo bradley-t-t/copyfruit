@@ -3,8 +3,11 @@ package services.transport;
 import constants.transport.TransportConstants;
 import models.pairings.Pairing;
 import services.logs.LogService;
+import services.network.DiscoveryService;
+import services.status.StatusService;
 
 import java.io.IOException;
+import java.net.DatagramSocket;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.util.Set;
@@ -18,22 +21,35 @@ public final class HubService {
     private final Pairing pairing;
     private final SessionService session;
     private final LogService log;
+    private final StatusService status;
     private final Semaphore seat = new Semaphore(1);
     private final Set<ChannelService> helpers = ConcurrentHashMap.newKeySet();
 
-    public HubService(Pairing pairing, SessionService session, LogService log) {
+    public HubService(Pairing pairing, SessionService session, LogService log, StatusService status) {
         this.pairing = pairing;
         this.session = session;
         this.log = log;
+        this.status = status;
     }
 
     public void run() throws IOException {
         try (ServerSocket server = new ServerSocket(pairing.port())) {
             log.write("waiting for a Mac on port " + pairing.port());
+            status.set(StatusService.State.WAITING);
+            Thread.ofPlatform().daemon().name("answers").start(this::answer);
             while (true) {
                 Socket socket = server.accept();
                 Thread.ofVirtual().start(() -> serve(socket));
             }
+        }
+    }
+
+    /// Lets a paired Mac find this PC again after its address changes.
+    private void answer() {
+        try (DatagramSocket finder = new DatagramSocket(pairing.port())) {
+            DiscoveryService.answer(finder, pairing.secret(), "");
+        } catch (IOException e) {
+            log.write("Macs cannot find this PC by themselves: " + e.getMessage());
         }
     }
 
@@ -60,8 +76,11 @@ public final class HubService {
     private void carry(ChannelService channel, String name) throws IOException {
         try {
             greet(channel, name, true);
+            status.set(StatusService.State.CONNECTED);
             session.carry(channel);
         } finally {
+            // Before the seat is free, or it could overwrite what the next Mac sets.
+            status.set(StatusService.State.WAITING);
             seat.release();
             Thread.ofVirtual().start(this::offerSeat);
         }

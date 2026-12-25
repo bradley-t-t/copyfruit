@@ -4,6 +4,7 @@ import constants.transport.TransportConstants;
 import models.clips.Clip;
 import services.clipboards.ClipSyncService;
 import services.logs.LogService;
+import services.status.StatusService;
 
 import java.io.DataOutputStream;
 import java.io.IOException;
@@ -20,11 +21,16 @@ public final class SessionService {
     private final ClipSyncService sync;
     private final ClipTransferService transfer;
     private final LogService log;
+    private final StatusService status;
+    private final Runnable onRefused;
 
-    public SessionService(ClipSyncService sync, ClipTransferService transfer, LogService log) {
+    /// Runs onRefused the first time macOS keeps a file from another Apple device closed.
+    public SessionService(ClipSyncService sync, ClipTransferService transfer, LogService log, StatusService status, Runnable onRefused) {
         this.sync = sync;
         this.transfer = transfer;
         this.log = log;
+        this.status = status;
+        this.onRefused = onRefused;
     }
 
     /// Carries every copy both ways. Returns only by throwing, when the other computer goes away.
@@ -81,9 +87,11 @@ public final class SessionService {
                 announce(channel.output());
             });
             log.write("sent " + clip.describe());
+            if (clip.isRelayed() && !clip.files().isEmpty()) status.allowFiles();
         } catch (IOException | UncheckedIOException e) {
             log.write("could not send a copy: " + e.getMessage() + (isRefused(e)
                     ? " (macOS opens files from other Apple devices only to apps with Full Disk Access)" : ""));
+            if (clip.isRelayed() && isRefused(e) && status.refuseFiles()) onRefused.run();
             // Half a copy is on the wire, so the only way back in step is a new connection.
             if (begun[0]) close(channel);
         } finally {

@@ -6,6 +6,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 /// Keeps a copy of the program in its own folder and starts it at every sign-in.
@@ -14,7 +15,7 @@ public final class StartupService {
     private static final String RUN_KEY = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run";
     /// The program that opens no console window at sign-in, unlike the one that prints the pairing code.
     private static final String WINDOWLESS = "Copyfruit.exe";
-    private static final Set<String> PROGRAMS = Set.of("javaw.exe", WINDOWLESS);
+    private static final Set<String> PROGRAMS = Set.of("javaw.exe", WINDOWLESS, "java", "Copyfruit");
     private static final int START_ATTEMPTS = 50;
     private static final int START_DELAY = 200;
     private final Path folder;
@@ -43,6 +44,9 @@ public final class StartupService {
     /// The packaged app starts itself. A bare jar is first copied out of the build folder.
     private List<String> command() throws IOException, InterruptedException, URISyntaxException {
         String packaged = System.getProperty("jpackage.app-path");
+        if (packaged != null && packaged.contains("/AppTranslocation/")) {
+            throw new IOException("Move Copyfruit to the Applications folder, then open it again");
+        }
         if (packaged != null) return List.of(isWindows ? Path.of(packaged).resolveSibling(WINDOWLESS).toString() : packaged, "run");
         Path running = Path.of(StartupService.class.getProtectionDomain().getCodeSource().getLocation().toURI());
         Path program = folder.resolve("copyfruit.jar");
@@ -68,18 +72,40 @@ public final class StartupService {
         Files.writeString(folder.resolve("running.pid"), Long.toString(ProcessHandle.current().pid()));
     }
 
-    /// Windows cannot replace a program that is still running. The name check matters because
-    /// Windows may since have given the same number to another program.
-    private void stop() throws IOException {
+    public boolean isRunning() {
+        try {
+            return running().isPresent();
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    /// Opens the setup window from the program in the background.
+    public void openWindow() throws IOException {
+        String packaged = System.getProperty("jpackage.app-path");
+        if (packaged == null) return;
+        // The app is three folders above its program: Copyfruit.app/Contents/MacOS/Copyfruit.
+        Path app = Path.of(packaged).getParent().getParent().getParent();
+        new ProcessBuilder(isWindows ? List.of(packaged) : List.of("/usr/bin/open", app.toString())).start();
+    }
+
+    /// The name check matters because the system may since have given the same number to another
+    /// program.
+    private Optional<ProcessHandle> running() throws IOException {
         Path record = folder.resolve("running.pid");
-        if (!Files.exists(record)) return;
-        ProcessHandle.of(Long.parseLong(Files.readString(record).strip()))
-                .filter(process -> process.info().command().filter(name -> PROGRAMS.contains(Path.of(name).getFileName().toString())).isPresent())
-                .ifPresent(process -> {
-                    process.destroyForcibly();
-                    process.onExit().join();
-                });
-        Files.delete(record);
+        if (!Files.exists(record)) return Optional.empty();
+        return ProcessHandle.of(Long.parseLong(Files.readString(record).strip()))
+                .filter(process -> !process.equals(ProcessHandle.current()))
+                .filter(process -> process.info().command().filter(name -> PROGRAMS.contains(Path.of(name).getFileName().toString())).isPresent());
+    }
+
+    /// Windows cannot replace a program that is still running.
+    private void stop() throws IOException {
+        running().ifPresent(process -> {
+            process.destroyForcibly();
+            process.onExit().join();
+        });
+        Files.deleteIfExists(folder.resolve("running.pid"));
     }
 
     private interface Step {
@@ -107,6 +133,7 @@ public final class StartupService {
         return "gui/" + Files.getAttribute(Path.of(System.getProperty("user.home")), "unix:uid");
     }
 
+    /// The bundle identifier lets macOS treat this as the app, so both share its permissions.
     private static String definition(List<String> command) {
         return """
                 <?xml version="1.0" encoding="UTF-8"?>
@@ -119,9 +146,10 @@ public final class StartupService {
                     <key>RunAtLoad</key><true/>
                     <key>KeepAlive</key><true/>
                     <key>ProcessType</key><string>Interactive</string>
+                    <key>AssociatedBundleIdentifiers</key><string>%s</string>
                 </dict>
                 </plist>
-                """.formatted(LABEL, String.join("</string><string>", command));
+                """.formatted(LABEL, String.join("</string><string>", command), LABEL);
     }
 
     private static void run(boolean isRequired, String... command) throws IOException, InterruptedException {
