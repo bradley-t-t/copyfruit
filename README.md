@@ -1,3 +1,5 @@
+![Copyfruit logo](https://raw.githubusercontent.com/bradley-t-t/copyfruit/main/.github/logo.svg)
+
 # Copyfruit
 
 Copyfruit adds a Windows PC to Apple's shared clipboard, so a copy made on an iPhone, a Mac or the PC can be pasted on any of the others. It carries text, images and files both ways through one Mac that stays on, and runs alongside Apple's own clipboard rather than replacing it. Download it from [Releases](https://github.com/bradley-t-t/copyfruit/releases/latest).
