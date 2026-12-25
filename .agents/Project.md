@@ -23,7 +23,9 @@ Copyfruit is a shared clipboard that adds a Windows PC to Apple's Universal Clip
 - `app/views/setups/SetupView.java` is the window that opens when the program runs with no command. It is a process of its own. `StatusService` files tell it how the background program is doing, and `SetupService` does what its buttons ask.
 - `app/services/pairings/PairingHostService.java` listens on the PC only while the window shows a code. `PasscodeUtility` makes eight digits safe: one connection tests one guess, and five tries replace the code. Keep that limit.
 - `app/services/network/DiscoveryService.java` finds the PC by broadcast, during setup and again when a paired PC's address changes.
-- `docs/` is the setup guide, published by `guide.yml`. Change it with anything a new user sees, `docs/pc.png` and `docs/mac.png` included.
+- `docs/index.html` is the setup guide. `./gradlew guide` builds it into `dist` with `guide/services/guides/GuideService.java`, which draws the window pictures from the real window and fills every `{{value}}` from the code. On Linux it needs a display, as in `xvfb-run`, and the Inter font.
+- Put a word the window shows in `<samp>` in the guide. The build fails when the window no longer shows it.
+- `docs/app.txt` is written by the same command and holds everything the window says. When it changes, read the whole guide against the change before committing it. A new page of the window needs a new `Situation` in `GuideService`.
 - `scripts/` holds the Mac install line's script and the Windows installer.
 - The log and pairing are in `~/Library/Application Support/Copyfruit` on a Mac and `%LOCALAPPDATA%\Copyfruit` on the PC.
 
@@ -37,6 +39,7 @@ Copyfruit is a shared clipboard that adds a Windows PC to Apple's Universal Clip
 ## Releasing
 
 - Raise `version` in `build.gradle.kts` to release. `release.yml` builds each version that has no release yet for both kinds of Mac and for Windows, and publishes it from `main`.
+- `guide.yml` publishes the guide on every landing, and for a new version only once its downloads are out. A pull request that changes `docs/app.txt` has to raise the version.
 - Every Mac release is signed with one self-signed certificate, in the secrets `MAC_CERTIFICATE` and `MAC_CERTIFICATE_PASSWORD`. macOS ties Full Disk Access to it, so replacing it makes every user turn that on again.
 - The Mac downloads are not notarized, so macOS blocks one that a browser saved. The install line downloads with `curl`, which macOS does not block. Never point a Mac user at the zip.
 - macOS asks for the Local Network permission in the app's name only because the launch agent names the bundle. Keep `AssociatedBundleIdentifiers` in its definition.

@@ -2,7 +2,6 @@ package views.setups;
 
 import constants.setups.SetupConstants;
 import services.pairings.PairingGuestService.PairingException;
-import services.pairings.PairingService;
 import services.setups.SetupService;
 import services.status.StatusService.State;
 import services.updates.UpdateService;
@@ -14,6 +13,7 @@ import views.setups.parts.RoundField;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
+import javax.swing.JComponent;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -47,7 +47,7 @@ public final class SetupView {
     static {
         // Java spaces the letters of macOS's own font too widely, so a Mac gets the one before it.
         String system = System.getProperty("os.name");
-        String name = system.startsWith("Mac") ? "Helvetica Neue" : system.startsWith("Windows") ? "Segoe UI" : Font.DIALOG;
+        String name = system.startsWith("Mac") ? "Helvetica Neue" : system.startsWith("Windows") ? "Segoe UI" : "Inter";
         FontUIResource font = new FontUIResource(name, Font.PLAIN, 13);
         for (String piece : List.of("Label.font", "Button.font", "TextField.font")) UIManager.put(piece, font);
     }
@@ -73,14 +73,21 @@ public final class SetupView {
 
     public void open() {
         SwingUtilities.invokeLater(() -> {
-            build();
-            refresh();
+            draw();
             frame.setLocationRelativeTo(null);
             frame.setVisible(true);
             new Timer(SetupConstants.REFRESH, event -> refresh()).start();
         });
         work(setup::start);
+    }
+
+    /// Draws the page the connection calls for and returns what the window holds, before it is on the
+    /// screen.
+    public JComponent draw() {
+        build();
+        refresh();
         Thread.ofVirtual().start(this::checkForUpdate);
+        return (JComponent) frame.getContentPane();
     }
 
     private void build() {
@@ -141,17 +148,17 @@ public final class SetupView {
             offered = "";
             work(() -> setup.offerPairing(this::showCode, mac -> SwingUtilities.invokeLater(() -> isPairingWanted = false)));
         }
-        draw();
+        drawPage();
     }
 
     private void showCode(String fresh) {
         SwingUtilities.invokeLater(() -> {
             offered = PasscodeUtility.spaced(fresh);
-            if (page == Page.OFFER) draw();
+            if (page == Page.OFFER) drawPage();
         });
     }
 
-    private void draw() {
+    private void drawPage() {
         PageBuilder builder = new PageBuilder();
         switch (page) {
             case OFFER -> offer(builder);
@@ -190,7 +197,7 @@ public final class SetupView {
                 .text("Open Copyfruit on the Mac and type this code.")
                 .code(offered.isEmpty() ? " " : offered);
         try {
-            builder.note("If the Mac asks for this PC's address, it is " + PairingService.localAddress() + ".");
+            builder.note("If the Mac asks for this PC's address, it is " + setup.address() + ".");
         } catch (IOException e) {
             builder.problem("This PC is not on a network.");
         }
@@ -218,13 +225,13 @@ public final class SetupView {
         String digits = PasscodeUtility.parse(code.getText());
         if (digits == null) {
             problem = "The code has eight digits.";
-            draw();
+            drawPage();
             return;
         }
         String typed = address.getText();
         isBusy = true;
         problem = "";
-        draw();
+        drawPage();
         Thread.ofVirtual().start(() -> {
             String found = "";
             try {
@@ -243,7 +250,7 @@ public final class SetupView {
                 }
                 refresh();
                 problem = result;
-                draw();
+                drawPage();
             });
         });
     }
@@ -272,7 +279,7 @@ public final class SetupView {
 
     private void checkForUpdate() {
         try {
-            Optional<String> newer = UpdateService.newer();
+            Optional<String> newer = setup.newer();
             if (newer.isPresent()) SwingUtilities.invokeLater(() -> showFooter(newer));
         } catch (IOException e) {
             // Offline, or GitHub is busy. The next time the window opens asks again.
@@ -329,7 +336,7 @@ public final class SetupView {
             } catch (Exception e) {
                 SwingUtilities.invokeLater(() -> {
                     problem = e.getMessage() == null ? e.toString() : e.getMessage();
-                    draw();
+                    drawPage();
                 });
             }
         });

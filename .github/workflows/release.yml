@@ -33,6 +33,17 @@ jobs:
           grep -qxF "v$version" <<<"$tags" && is_new=false || is_new=true
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "is-new=$is_new" >> "$GITHUB_OUTPUT"
+      # The guide goes out with every landing, so it must not show what no release has yet.
+      - name: Refuse new words in the window without a new version
+        if: github.event_name == 'pull_request' && steps.read.outputs.is-new == 'false'
+        env:
+          VERSION: ${{ steps.read.outputs.version }}
+        run: |
+          git fetch -q --depth 1 origin "refs/tags/v$VERSION:refs/tags/v$VERSION"
+          [ -n "$(git ls-tree "v$VERSION" docs/app.txt)" ] || exit 0
+          git diff --exit-code "v$VERSION" -- docs/app.txt && exit 0
+          echo "::error::What the program tells a user has changed since $VERSION. Raise the version in build.gradle.kts, so the guide and the program go out together."
+          exit 1
 
   build:
     needs: version

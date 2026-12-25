@@ -22,6 +22,10 @@ sourceSets {
     main {
         java.setSrcDirs(listOf("app"))
     }
+    create("guide") {
+        java.setSrcDirs(listOf("guide"))
+        compileClasspath += main.get().output
+    }
 }
 
 repositories {
@@ -55,6 +59,17 @@ fun numberProgram(program: File) = RandomAccessFile(program, "rw").use { file ->
 
 fun runTool(vararg command: String) =
     check(ProcessBuilder(*command).inheritIO().start().waitFor() == 0) { "${command[0]} failed" }
+
+/// Runs from the jar, because the window reads its version there.
+val guide by tasks.registering(JavaExec::class) {
+    description = "Builds the setup guide in dist from docs and the program itself, and fails when the two disagree."
+    group = "documentation"
+    val target = layout.projectDirectory.dir("dist").asFile
+    doFirst { delete(target) }
+    classpath = files(tasks.jar) + sourceSets["guide"].output
+    mainClass = "Guide"
+    args(target.path)
+}
 
 val packageApp by tasks.registering(Exec::class) {
     description = "Builds a self-contained app for this computer in build/app. Pass -Psign=<identity> to sign it on a Mac."

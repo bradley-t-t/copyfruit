@@ -8,14 +8,16 @@ import services.pairings.PairingHostService;
 import services.pairings.PairingService;
 import services.startup.StartupService;
 import services.status.StatusService;
+import services.updates.UpdateService;
 
 import java.io.IOException;
 import java.net.InetAddress;
+import java.util.Optional;
 import java.util.function.Consumer;
 
 /// Does what the setup window asks for: starts the program in the background and pairs the two
 /// computers.
-public final class SetupService {
+public class SetupService {
     private final PairingService pairings;
     private final StartupService startup;
     private final StatusService status;
@@ -43,6 +45,16 @@ public final class SetupService {
 
     public boolean areFilesRefused() {
         return !isWindows && status.areFilesRefused();
+    }
+
+    /// The address a Mac can type when it cannot find this PC.
+    public String address() throws IOException {
+        return PairingService.localAddress();
+    }
+
+    /// The newest release's version when it is newer than this one.
+    public Optional<String> newer() throws IOException {
+        return UpdateService.newer();
     }
 
     /// Starts the program in the background now and at every sign-in, unless it already runs.

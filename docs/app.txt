@@ -1,0 +1,143 @@
+What the guide has to agree with. ./gradlew guide writes this file.
+
+Limits
+  macOS 14 or later
+  Windows 10.0 or later
+  1 GB in a copy
+  5 tries for a code
+
+The PC shows a code
+  Copyfruit
+  Not connected
+  Connect your Mac
+  Open Copyfruit on the Mac and type this code.
+  4829 1375
+  If the Mac asks for this PC's address, it is 192.0.2.2.
+  Get Copyfruit for Mac
+  Version VERSION
+  Setup Guide
+
+The Mac asks for the code
+  Copyfruit
+  Not connected
+  Connect your PC
+  Open Copyfruit on the PC and type the code it shows.
+  Code
+  Connect
+  Get Copyfruit for Windows
+  Version VERSION
+  Setup Guide
+
+The PC is connected
+  Copyfruit
+  Connected
+  Your clipboard is shared
+  Copy text, an image or a file on one device, then paste it on another. You can close this window.
+  Connect Another Mac
+  Version VERSION
+  Setup Guide
+
+The PC is starting
+  Copyfruit
+  Not connected
+  Starting Copyfruit
+  This takes a few seconds.
+  Version VERSION
+  Setup Guide
+
+The Mac is connected
+  Copyfruit
+  Connected
+  Your clipboard is shared
+  Copy text, an image or a file on one device, then paste it on another. You can close this window.
+  Connect Another PC
+  Version VERSION
+  Setup Guide
+
+The Mac looks for the PC
+  Copyfruit
+  Not connected
+  Looking for your PC
+  Check that the PC is on, signed in and on the same network as this Mac.
+  Enter a New Code
+  Version VERSION
+  Setup Guide
+
+The Mac has no network access
+  Copyfruit
+  Not connected
+  No network access
+  Check that this Mac is on your network. Then open Local Network in System Settings and turn on Copyfruit.
+  Open System Settings
+  Version VERSION
+  Setup Guide
+
+The Mac may not open a file
+  Copyfruit
+  Needs a permission
+  Allow files from your iPhone
+  To paste files from your iPhone or another Mac, Copyfruit needs a permission called Full Disk Access. Turn on Copyfruit in System Settings, choose Done here, then copy the file again.
+  Open System Settings
+  Done
+  Version VERSION
+  Setup Guide
+
+A newer version is out
+  Copyfruit
+  Connected
+  Your clipboard is shared
+  Copy text, an image or a file on one device, then paste it on another. You can close this window.
+  Connect Another PC
+  Version NEWER is out
+  Update
+  Setup Guide
+
+Connecting fails: NO_NETWORK
+  Copyfruit
+  Not connected
+  Connect your PC
+  Open Copyfruit on the PC and type the code it shows.
+  Code
+  Connect
+  Get Copyfruit for Windows
+  Copyfruit cannot reach your network. If macOS asks, choose Allow. Otherwise turn on Copyfruit in System Settings > Privacy & Security > Local Network, then try again.
+  Version VERSION
+  Setup Guide
+
+Connecting fails: NO_PC
+  Copyfruit
+  Not connected
+  Connect your PC
+  Open Copyfruit on the PC and type the code it shows.
+  Code
+  PC Address
+  Connect
+  Get Copyfruit for Windows
+  No PC answered. Open Copyfruit on the PC and check that both are on the same network, or type the address the PC shows.
+  Version VERSION
+  Setup Guide
+
+Connecting fails: UNREACHABLE
+  Copyfruit
+  Not connected
+  Connect your PC
+  Open Copyfruit on the PC and type the code it shows.
+  Code
+  PC Address
+  Connect
+  Get Copyfruit for Windows
+  The PC did not answer. Check the address, and that Copyfruit is open on the PC.
+  Version VERSION
+  Setup Guide
+
+Connecting fails: WRONG_CODE
+  Copyfruit
+  Not connected
+  Connect your PC
+  Open Copyfruit on the PC and type the code it shows.
+  Code
+  Connect
+  Get Copyfruit for Windows
+  That code does not match. Type the one the PC shows now.
+  Version VERSION
+  Setup Guide
