@@ -1,7 +1,8 @@
 name: Guide
 
-# Publishes the setup guide in docs/ on every landing. The shared check on main waits for a
-# production deployment of each commit, so the environment is named for that.
+# Builds the setup guide from the program and publishes it on every landing. A version that is new
+# waits for its downloads, so the guide never describes one nobody can get. The shared check on main
+# waits for a production deployment of each commit, so the environment is named for that.
 on:
   push:
     branches: [main]
@@ -11,6 +12,7 @@ concurrency:
   group: guide
 
 permissions:
+  actions: read
   contents: read
   pages: write
   id-token: write
@@ -18,14 +20,50 @@ permissions:
 jobs:
   publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 30
     environment:
       name: Production
       url: ${{ steps.publish.outputs.page_url }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: 25
+      - name: Build the guide
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy fonts-inter
+          xvfb-run --auto-servernum ./gradlew guide
+      - name: Wait for the release of this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow release.yml --commit "$GITHUB_SHA" --event push --json databaseId --jq '.[0].databaseId')
+          gh run watch "$run" --repo "$GITHUB_REPOSITORY" --exit-status > /dev/null
+      - name: Fetch every download the guide names
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' build.gradle.kts)
+          links=$({ cat dist/index.html; sed 's/<[^>]*>//g' dist/index.html; } | grep -oE 'https://[^" <]+/releases/latest/download/[A-Za-z0-9._-]+' | sort -u)
+          for link in $links; do
+            echo "$link"
+            curl -fsSL --retry 5 --retry-all-errors -o "$RUNNER_TEMP/$(basename "$link")" "$link"
+          done
+          grep -qx " *version=$version" "$RUNNER_TEMP/install.sh"
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
-          path: docs
+          path: dist
       - id: publish
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+      - name: Read the published guide back
+        env:
+          ADDRESS: ${{ steps.publish.outputs.page_url }}
+        run: |
+          for file in index.html pc.png mac.png; do
+            for try in $(seq 12); do
+              curl -fsSL "$ADDRESS$file?$GITHUB_SHA-$try" | cmp - "dist/$file" && continue 2
+              sleep 5
+            done
+            echo "::error::The published $file is not the one this commit built."
+            exit 1
+          done

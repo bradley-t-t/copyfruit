@@ -15,7 +15,7 @@ import java.util.function.Consumer;
 /// Runs on the PC while its setup window is open, and gives the pairing to a Mac whose user typed
 /// the code that window shows. A code is replaced after a few tries, so it cannot be guessed.
 public final class PairingHostService implements AutoCloseable {
-    private static final int TRIES = 5;
+    public static final int TRIES = 5;
     private final Pairing pairing;
     private final Consumer<String> onCode;
     private final Consumer<String> onPaired;

@@ -33,6 +33,7 @@ li { margin-bottom: 6px; }
 .button:hover { filter: brightness(1.08); }
 :focus-visible { outline: 3px solid var(--action); outline-offset: 3px; }
 .line { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; margin-bottom: 12px; }
+samp { font: inherit; }
 code { font: 14px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace; overflow-wrap: anywhere; }
 @media (min-width: 375px) { code span { white-space: nowrap; } }
 .note { color: var(--quiet); font-size: 15px; margin-top: 14px; }
@@ -57,7 +58,7 @@ footer { padding: 28px 0 56px; border-top: 1px solid var(--line); color: var(--q
     <h2>Before you start</h2>
     <ul>
       <li>A PC with Windows 10 or 11.</li>
-      <li>A Mac with macOS 14 or later that stays on. The PC gets your iPhone and Mac copies through it.</li>
+      <li>A Mac with macOS {{macos}} or later that stays on. The PC gets your iPhone and Mac copies through it.</li>
       <li>Both on the same home or office network.</li>
       <li>For the iPhone: the Mac and iPhone use the same Apple Account, with Wi-Fi, Bluetooth and <a href="https://support.apple.com/en-us/102430">Handoff</a> on. If you can already copy on one and paste on the other, this part is ready.</li>
     </ul>
@@ -70,7 +71,7 @@ footer { padding: 28px 0 56px; border-top: 1px solid var(--line); color: var(--q
       <p class="note">If you see "Windows protected your PC", choose More info, then Run anyway.</p>
       <p>Copyfruit opens and shows a code. Leave the window open.</p>
     </div>
-    <img src="pc.png" width="880" height="816" alt="The Copyfruit window on the PC, showing an eight-digit code">
+    <img src="pc.png" {{pc-size}} alt="The Copyfruit window on the PC, showing an eight-digit code">
   </section>
   <section>
     <h2>2. Install on the Mac</h2>
@@ -82,28 +83,28 @@ footer { padding: 28px 0 56px; border-top: 1px solid var(--line); color: var(--q
     <div>
       <h2>3. Connect them</h2>
       <p>Copyfruit opens on the Mac. If macOS asks to let it find devices on your local network, choose Allow.</p>
-      <p>Type the code from the PC and choose Connect. When both windows say Connected, you can close them. Copyfruit keeps running and starts by itself when you sign in.</p>
+      <p>Type the code from the PC and choose <samp>Connect</samp>. When both windows say <samp>Connected</samp>, you can close them. Copyfruit keeps running and starts by itself when you sign in.</p>
     </div>
-    <img src="mac.png" width="880" height="722" alt="The Copyfruit window on the Mac, asking for the code">
+    <img src="mac.png" {{mac-size}} alt="The Copyfruit window on the Mac, asking for the code">
   </section>
   <section>
     <h2>Files from an iPhone</h2>
-    <p>Text and images need nothing more. The first time you copy a file on an iPhone, Copyfruit opens on the Mac and asks for Full Disk Access, because macOS keeps those files closed to other apps. Choose Open System Settings, turn on Copyfruit, then choose Done and copy the file again.</p>
+    <p>Text and images need nothing more. The first time you copy a file on an iPhone, Copyfruit opens on the Mac and asks for Full Disk Access, because macOS keeps those files closed to other apps. Choose <samp>Open System Settings</samp>, turn on Copyfruit, then choose <samp>Done</samp> and copy the file again.</p>
     <p>If you have more than one Mac, install Copyfruit on each one you copy files on. Text and images from every Mac arrive without that.</p>
   </section>
   <section>
     <h2>If something is wrong</h2>
     <details><summary>The Mac cannot find the PC</summary><p>Check that Copyfruit is open on the PC and shows a code, and that both are on the same network. A guest network or a VPN can keep them apart. You can also type the address the PC shows under its code.</p></details>
     <details><summary>The Mac says it has no network access</summary><p>In System Settings, open Privacy &amp; Security, then Local Network, and turn on Copyfruit.</p></details>
-    <details><summary>The code does not match</summary><p>The PC shows a new code after five wrong tries and each time its window opens. Type the one it shows now.</p></details>
+    <details><summary>The code does not match</summary><p>The PC shows a new code after {{code-tries}} wrong tries and each time its window opens. Type the one it shows now.</p></details>
     <details><summary>It was connected and stopped</summary><p>Open Copyfruit on both. The window says what is missing. The PC has to be on and signed in, and the Mac has to be awake.</p></details>
     <details><summary>The Mac and PC share copies, but the iPhone does not</summary><p>Copy on the iPhone and paste on the Mac. If that fails, turn Bluetooth, Wi-Fi and Handoff off and on again on both. Copyfruit relies on Apple's own clipboard sharing for the iPhone.</p></details>
-    <details><summary>A copy did not arrive</summary><p>A copy can hold up to 1 GB of files. Copies a password manager marks as private are never sent.</p></details>
+    <details><summary>A copy did not arrive</summary><p>A copy can hold up to {{copy-limit}} of files. Copies a password manager marks as private are never sent.</p></details>
   </section>
   <section>
     <h2>Update or remove</h2>
     <h3>Update</h3>
-    <p>Open Copyfruit. When a new version is out, choose Update at the bottom of the window. Do this on both computers.</p>
+    <p>Open Copyfruit. When a new version is out, choose <samp>Update</samp> at the bottom of the window. Do this on both computers.</p>
     <h3>Remove from the PC</h3>
     <p>Uninstall Copyfruit in Settings, under Apps.</p>
     <h3>Remove from the Mac</h3>
@@ -111,7 +112,7 @@ footer { padding: 28px 0 56px; border-top: 1px solid var(--line); color: var(--q
     <div class="line"><code><span>/Applications/Copyfruit.app/</span><wbr><span>Contents/MacOS/Copyfruit </span><wbr><span>uninstall &amp;&amp; </span><wbr><span>rm -rf /Applications/Copyfruit.app</span></code></div>
   </section>
 </main>
-<footer>The connection between the PC and the Mac is encrypted, and copies go straight from one to the other. Copyfruit is open source. <a href="https://github.com/bradley-t-t/copyfruit">See the code</a> or <a href="https://github.com/bradley-t-t/copyfruit/issues">report a problem</a>.</footer>
+<footer>This guide is for Copyfruit {{version}}. The connection between the PC and the Mac is encrypted, and copies go straight from one to the other. Copyfruit is open source. <a href="https://github.com/bradley-t-t/copyfruit">See the code</a> or <a href="https://github.com/bradley-t-t/copyfruit/issues">report a problem</a>.</footer>
 <script>
 const button = document.getElementById("copy")
 button.addEventListener("click", async () => {

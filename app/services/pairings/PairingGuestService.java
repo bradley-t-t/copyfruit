@@ -23,7 +23,7 @@ public final class PairingGuestService {
     public static final class PairingException extends Exception {
         private final Problem problem;
 
-        private PairingException(Problem problem, Throwable cause) {
+        public PairingException(Problem problem, Throwable cause) {
             super(problem.name(), cause);
             this.problem = problem;
         }
