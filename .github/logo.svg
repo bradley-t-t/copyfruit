@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <title>Copyfruit</title>
+  <path d="M31.5 82H30.5A16 16 0 0 1 14.5 66V37A16 16 0 0 1 30.5 21H66" fill="none" stroke="#ee4b55" stroke-width="13" stroke-linecap="round"/>
+  <rect x="46" y="46" width="74" height="74" rx="26" fill="#e0701a"/>
+  <path d="M82 38C82 19 94 8 117 8C117 27 105 38 82 38Z" fill="#2a9d5c"/>
+</svg>
