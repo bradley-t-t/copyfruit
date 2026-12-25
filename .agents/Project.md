@@ -20,19 +20,26 @@ Copyfruit is a shared clipboard that adds a Windows PC to Apple's Universal Clip
 - `app/services/clipboards/` reads and writes each system's clipboard through Java's foreign function API. `ClipSyncService` watches for copies, sends them on a thread of its own and stops echoes.
 - `app/services/transport/` is the connection: `HubService` listens on the PC, `LinkService` joins from the Mac, `ChannelService` encrypts, `ClipTransferService` is the wire format. A change to the wire format changes the name `ChannelService` opens with.
 - `app/services/startup/` installs the program and starts it at sign-in.
+- `app/views/setups/SetupView.java` is the window that opens when the program runs with no command. It is a process of its own. `StatusService` files tell it how the background program is doing, and `SetupService` does what its buttons ask.
+- `app/services/pairings/PairingHostService.java` listens on the PC only while the window shows a code. `PasscodeUtility` makes eight digits safe: one connection tests one guess, and five tries replace the code. Keep that limit.
+- `app/services/network/DiscoveryService.java` finds the PC by broadcast, during setup and again when a paired PC's address changes.
+- `docs/` is the setup guide, published by `guide.yml`. Change it with anything a new user sees, `docs/pc.png` and `docs/mac.png` included.
+- `scripts/` holds the Mac install line's script and the Windows installer.
 - The log and pairing are in `~/Library/Application Support/Copyfruit` on a Mac and `%LOCALAPPDATA%\Copyfruit` on the PC.
 
 ## Building and running
 
 - `./gradlew build` compiles and checks. Gradle fetches Java 25 when it is missing.
-- `./gradlew packageApp` builds a self-contained app in `build/app`. On a Mac, pass `-Psign=<identity>` so Full Disk Access survives an update.
-- In what follows `copyfruit` is the packaged program. On the PC, `copyfruit install` starts it and prints a pairing code. On the Mac, `copyfruit pair <code>`, then `copyfruit install`. Give the PC's name after the code when its address changes, and a SOCKS proxy after that when the PC is only reachable through one.
+- `./gradlew packageApp` builds a self-contained app in `build/app`. On a Mac, pass `-Psign=<identity>` so Full Disk Access survives an update of a copy signed the same way.
+- In what follows `copyfruit` is the packaged program. With no command it opens the setup window. Without the window: on the PC, `copyfruit install` starts it and prints a long pairing code. On the Mac, `copyfruit pair <code>`, then `copyfruit install`. Give the PC's name after the code when its address changes, and a SOCKS proxy after that when the PC is only reachable through one.
 - On the PC, start it from the signed-in desktop. A remote shell has a clipboard of its own.
 
 ## Releasing
 
 - Raise `version` in `build.gradle.kts` to release. `release.yml` builds each version that has no release yet for both kinds of Mac and for Windows, and publishes it from `main`.
-- The Mac downloads are signed for no team and not notarized. Each update to one needs Full Disk Access turned on again.
+- Every Mac release is signed with one self-signed certificate, in the secrets `MAC_CERTIFICATE` and `MAC_CERTIFICATE_PASSWORD`. macOS ties Full Disk Access to it, so replacing it makes every user turn that on again.
+- The Mac downloads are not notarized, so macOS blocks one that a browser saved. The install line downloads with `curl`, which macOS does not block. Never point a Mac user at the zip.
+- macOS asks for the Local Network permission in the app's name only because the launch agent names the bundle. Keep `AssociatedBundleIdentifiers` in its definition.
 - On Windows the packaged `Copyfruit.exe` has no console. Run commands with `copyfruit-cli.exe` beside it.
 
 ## Contributing

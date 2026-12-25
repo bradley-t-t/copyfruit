@@ -1,4 +1,3 @@
-import constants.transport.TransportConstants;
 import models.pairings.Pairing;
 import services.clipboards.ClipSyncService;
 import services.clipboards.ClipboardService;
@@ -7,11 +6,14 @@ import services.clipboards.WindowsClipboardService;
 import services.files.ReceivedFileService;
 import services.logs.LogService;
 import services.pairings.PairingService;
+import services.setups.SetupService;
 import services.startup.StartupService;
+import services.status.StatusService;
 import services.transport.ClipTransferService;
 import services.transport.HubService;
 import services.transport.LinkService;
 import services.transport.SessionService;
+import views.setups.SetupView;
 
 import java.io.IOException;
 import java.nio.channels.FileChannel;
@@ -19,12 +21,13 @@ import java.nio.channels.FileLock;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
-import java.util.Optional;
 
 /// Entry point. The PC runs the hub and a Mac runs the link that joins it.
 public final class Copyfruit {
     private static final boolean IS_WINDOWS = System.getProperty("os.name").startsWith("Windows");
     private static final String USAGE = """
+            copyfruit alone opens the setup window. The commands do the same without one.
+
             On the PC:   copyfruit install                     start now and at every sign-in, and show the pairing code
             On the Mac:  copyfruit pair <code> [PC address] [SOCKS proxy]    join the PC
                          copyfruit install                     start now and at every sign-in
@@ -36,19 +39,22 @@ public final class Copyfruit {
     }
 
     public static void main(String[] args) throws Exception {
-        System.setProperty("java.awt.headless", "true");
+        String command = args.length == 0 ? "" : args[0];
+        System.setProperty("java.awt.headless", Boolean.toString(!command.isEmpty()));
         Path folder = Files.createDirectories(folder());
         PairingService pairings = new PairingService(folder);
-        String command = args.length == 0 ? "" : args[0];
+        StartupService startup = new StartupService(folder, IS_WINDOWS);
+        StatusService status = new StatusService(folder);
         switch (command) {
+            case "" -> new SetupView(new SetupService(pairings, startup, status, IS_WINDOWS)).open();
             case "pair" -> pair(pairings, args);
             case "install" -> {
                 Pairing pairing = pairing(pairings);
-                new StartupService(folder, IS_WINDOWS).install();
+                startup.install();
                 System.out.println(IS_WINDOWS ? "Pairing code: " + pairing.code() : "Copyfruit is running.");
             }
-            case "uninstall" -> new StartupService(folder, IS_WINDOWS).uninstall();
-            case "run" -> run(folder, pairing(pairings));
+            case "uninstall" -> startup.uninstall();
+            case "run" -> run(folder, pairing(pairings), pairings, startup, status);
             default -> System.out.println(USAGE);
         }
     }
@@ -66,18 +72,11 @@ public final class Copyfruit {
     }
 
     private static Pairing pairing(PairingService pairings) throws IOException {
-        Optional<Pairing> saved = pairings.load();
-        if (IS_WINDOWS) {
-            String address = PairingService.localAddress();
-            if (saved.isPresent()) return saved.get().withHost(address);
-            Pairing made = Pairing.create(address, TransportConstants.DEFAULT_PORT);
-            pairings.save(made);
-            return made;
-        }
-        return saved.orElseThrow(() -> new IllegalStateException("Run copyfruit pair with the code from the PC first"));
+        if (IS_WINDOWS) return pairings.loadOrCreate();
+        return pairings.load().orElseThrow(() -> new IllegalStateException("Run copyfruit pair with the code from the PC first"));
     }
 
-    private static void run(Path folder, Pairing pairing) throws Exception {
+    private static void run(Path folder, Pairing pairing, PairingService pairings, StartupService startup, StatusService status) throws Exception {
         LogService log = new LogService(folder);
         try (FileChannel only = FileChannel.open(folder.resolve("running.lock"), StandardOpenOption.CREATE, StandardOpenOption.WRITE)) {
             FileLock held = only.tryLock();
@@ -85,15 +84,22 @@ public final class Copyfruit {
                 log.write("already running");
                 return;
             }
-            new StartupService(folder, IS_WINDOWS).announce();
+            status.set(StatusService.State.STARTING);
+            startup.announce();
             ClipboardService clipboard = IS_WINDOWS ? new WindowsClipboardService() : new MacClipboardService();
             ClipSyncService sync = new ClipSyncService(clipboard, log, IS_WINDOWS);
             sync.start();
-            SessionService session = new SessionService(sync, new ClipTransferService(new ReceivedFileService(folder)), log);
+            SessionService session = new SessionService(sync, new ClipTransferService(new ReceivedFileService(folder)), log, status, () -> {
+                try {
+                    startup.openWindow();
+                } catch (IOException e) {
+                    log.write("could not open the window: " + e.getMessage());
+                }
+            });
             if (IS_WINDOWS) {
-                new HubService(pairing, session, log).run();
+                new HubService(pairing, session, log, status).run();
             } else {
-                new LinkService(pairing, session, log).run();
+                new LinkService(pairing, pairings, session, log, status).run();
             }
         }
     }

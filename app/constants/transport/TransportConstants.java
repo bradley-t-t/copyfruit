@@ -3,10 +3,14 @@ package constants.transport;
 /// Limits both ends of the connection agree on. Times are in milliseconds.
 public final class TransportConstants {
     public static final int DEFAULT_PORT = 47823;
+    /// Open on the PC only while its setup window is.
+    public static final int PAIRING_PORT = 47824;
     public static final int CONNECT_TIMEOUT = 5_000;
     public static final int HEARTBEAT = 3_000;
     public static final int SILENCE_LIMIT = 10_000;
     public static final int RETRY_DELAY = 1_000;
+    /// How long a Mac that cannot reach the PC waits between searches for it.
+    public static final int SEARCH_INTERVAL = 10_000;
     public static final int WATCH_INTERVAL = 100;
     /// Apple also stops offering a copy to other devices after two minutes.
     public static final int CLIP_LIFETIME = 120_000;

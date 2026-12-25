@@ -1,0 +1,87 @@
+package services.pairings;
+
+import constants.transport.TransportConstants;
+import models.pairings.Pairing;
+import services.network.DiscoveryService;
+import services.transport.ChannelService;
+import utils.pairings.PasscodeUtility;
+
+import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.net.Socket;
+import java.util.ArrayList;
+import java.util.List;
+
+/// Runs on the Mac during setup, and gets the pairing from the PC that shows the typed code.
+public final class PairingGuestService {
+    private PairingGuestService() {
+    }
+
+    /// Why setup could not finish, in the terms the window explains.
+    public enum Problem { NO_NETWORK, NO_PC, UNREACHABLE, WRONG_CODE }
+
+    public static final class PairingException extends Exception {
+        private final Problem problem;
+
+        private PairingException(Problem problem, Throwable cause) {
+            super(problem.name(), cause);
+            this.problem = problem;
+        }
+
+        public Problem problem() {
+            return problem;
+        }
+    }
+
+    /// Looks for the PC when no address is given. When several PCs are in setup at once, the code
+    /// tells which one is meant.
+    public static Pairing pair(String code, String address, String name) throws PairingException {
+        List<String> addresses = address.isBlank() ? search() : List.of(address.strip());
+        PairingException problem = new PairingException(Problem.NO_PC, null);
+        for (String candidate : addresses) {
+            try {
+                return join(candidate, code, name);
+            } catch (PairingException e) {
+                problem = e;
+            }
+        }
+        throw problem;
+    }
+
+    private static List<String> search() throws PairingException {
+        List<String> addresses = new ArrayList<>();
+        try {
+            DiscoveryService.find(TransportConstants.PAIRING_PORT, DiscoveryService.SETUP_KEY, false)
+                    .forEach(found -> addresses.add(found.address()));
+        } catch (IOException e) {
+            throw new PairingException(Problem.NO_NETWORK, e);
+        }
+        return addresses;
+    }
+
+    private static Pairing join(String address, String code, String name) throws PairingException {
+        try (Socket socket = new Socket()) {
+            socket.connect(new InetSocketAddress(address, TransportConstants.PAIRING_PORT), TransportConstants.CONNECT_TIMEOUT);
+            socket.setSoTimeout(TransportConstants.CONNECT_TIMEOUT);
+            byte[] key = PasscodeUtility.agree(socket, code, false);
+            return receive(socket, key, address, name);
+        } catch (IOException e) {
+            throw new PairingException(Problem.UNREACHABLE, e);
+        }
+    }
+
+    private static Pairing receive(Socket socket, byte[] key, String address, String name) throws PairingException {
+        try (ChannelService channel = ChannelService.open(socket, key, false)) {
+            channel.output().writeUTF(name);
+            channel.output().flush();
+            int port = channel.input().readInt();
+            byte[] secret = new byte[Pairing.SECRET_BYTES];
+            channel.input().readFully(secret);
+            channel.output().writeBoolean(true);
+            channel.output().flush();
+            return new Pairing(address, port, secret, null);
+        } catch (IOException e) {
+            throw new PairingException(Problem.WRONG_CODE, e);
+        }
+    }
+}
