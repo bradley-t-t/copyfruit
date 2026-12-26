@@ -13,8 +13,11 @@ public final class Guide {
         } catch (GuideService.GuideException e) {
             System.err.println(e.getMessage());
             System.exit(1);
+        } catch (Exception e) {
+            e.printStackTrace();
+            System.exit(1);
         }
-        // The thread that draws windows would keep the program running.
+        // Every way out exits, because the thread that draws windows would keep the program running.
         System.exit(0);
     }
 }

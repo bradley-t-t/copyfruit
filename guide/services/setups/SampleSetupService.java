@@ -1,5 +1,6 @@
 package services.setups;
 
+import models.platforms.Platform;
 import services.pairings.PairingGuestService.PairingException;
 import services.pairings.PairingGuestService.Problem;
 import services.status.StatusService.State;
@@ -16,17 +17,22 @@ public final class SampleSetupService extends SetupService {
     private final Situation situation;
 
     /// The problem is what connecting runs into, or null.
-    public record Situation(String name, boolean isWindows, boolean isPaired, State state, boolean areFilesRefused, boolean isOutdated, Problem problem) {
+    public record Situation(String name, Platform platform, boolean isPaired, boolean isHub, State state, boolean areFilesRefused, boolean isOutdated, Problem problem) {
     }
 
     public SampleSetupService(Situation situation) {
-        super(null, null, null, situation.isWindows());
+        super(null, null, null, situation.platform());
         this.situation = situation;
     }
 
     @Override
     public boolean isPaired() {
         return situation.isPaired();
+    }
+
+    @Override
+    public boolean isHub() {
+        return situation.isHub();
     }
 
     @Override

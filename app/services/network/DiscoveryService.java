@@ -21,9 +21,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/// Finds the PC on the local network, so nobody has to know its address. The Mac asks every
-/// network it is on, and the PC answers. A question and its answer are both signed with a key, so a
-/// paired PC answers only its own Macs. During setup nothing is shared yet and the key is public.
+/// Finds a device on the local network, so nobody has to know its address. The one that looks asks
+/// every network it is on, and the other answers. A question and its answer are both signed with a
+/// key, so a hub answers only its own devices. During setup nothing is shared yet and the key is public.
 public final class DiscoveryService {
     public static final byte[] SETUP_KEY = "Copyfruit setup".getBytes(StandardCharsets.US_ASCII);
     private static final byte[] QUESTION = "COPYFRUIT?".getBytes(StandardCharsets.US_ASCII);
@@ -37,7 +37,7 @@ public final class DiscoveryService {
     private DiscoveryService() {
     }
 
-    /// A PC that answered.
+    /// A device that answered.
     public record Found(String address, String name) {
     }
 
@@ -53,13 +53,13 @@ public final class DiscoveryService {
             try {
                 socket.send(new DatagramPacket(reply, reply.length, packet.getSocketAddress()));
             } catch (IOException e) {
-                // One Mac that cannot be reached must not stop answers to the others.
+                // One device that cannot be reached must not stop answers to the others.
                 if (socket.isClosed()) return;
             }
         }
     }
 
-    /// Returns every PC that answers within a second and a half, or as soon as one does when only
+    /// Returns every device that answers within a second and a half, or as soon as one does when only
     /// one is wanted. Throws IOException when no network lets the question out, which on a Mac
     /// usually means the Local Network permission is off.
     public static List<Found> find(int port, byte[] key, boolean isOneEnough) throws IOException {

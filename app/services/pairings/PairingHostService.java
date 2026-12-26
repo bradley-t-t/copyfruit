@@ -12,8 +12,8 @@ import java.net.ServerSocket;
 import java.net.Socket;
 import java.util.function.Consumer;
 
-/// Runs on the PC while its setup window is open, and gives the pairing to a Mac whose user typed
-/// the code that window shows. A code is replaced after a few tries, so it cannot be guessed.
+/// Runs while a setup window shows a code, and gives the pairing to a device where that code is
+/// typed. A device that is not the hub hands over the hub's address with it. A code is replaced after a few tries, so it cannot be guessed.
 public final class PairingHostService implements AutoCloseable {
     public static final int TRIES = 5;
     private final Pairing pairing;
@@ -22,7 +22,7 @@ public final class PairingHostService implements AutoCloseable {
     private final ServerSocket server;
     private final DatagramSocket finder;
 
-    /// Calls onCode with each new code and onPaired with the name of each Mac that joins, both from
+    /// Calls onCode with each new code and onPaired with the name of each device that joins, both from
     /// other threads.
     public PairingHostService(Pairing pairing, String name, Consumer<String> onCode, Consumer<String> onPaired) throws IOException {
         this.pairing = pairing;
@@ -35,8 +35,14 @@ public final class PairingHostService implements AutoCloseable {
             server.close();
             throw e;
         }
-        Thread.ofPlatform().daemon().name("pairing answers").start(() -> answer(name));
-        Thread.ofPlatform().daemon().name("pairing").start(this::serve);
+        start("pairing answers", () -> answer(name));
+        start("pairing", this::serve);
+    }
+
+    private static void start(String name, Runnable work) {
+        Thread thread = new Thread(work, name);
+        thread.setDaemon(true);
+        thread.start();
     }
 
     @Override
@@ -49,35 +55,37 @@ public final class PairingHostService implements AutoCloseable {
         try {
             DiscoveryService.answer(finder, DiscoveryService.SETUP_KEY, name);
         } catch (IOException e) {
-            // The window closed. A Mac can still be given the PC's address by hand.
+            // The window closed. A device can still be given this one's address by hand.
         }
     }
 
-    /// Takes one Mac at a time, so tries cannot run side by side and outrun the limit.
+    /// Takes one device at a time, so tries cannot run side by side and outrun the limit.
     private void serve() {
         while (!server.isClosed()) {
             String code = PasscodeUtility.create();
             onCode.accept(code);
             for (int tries = 0; tries < TRIES && !server.isClosed(); tries++) {
-                String mac = pair(code);
-                if (mac == null) continue;
-                onPaired.accept(mac);
+                String device = pair(code);
+                if (device == null) continue;
+                onPaired.accept(device);
                 break;
             }
         }
     }
 
-    /// Returns the Mac's name, or null when it had another code or went away.
+    /// Returns the device's name, or null when it had another code or went away.
     private String pair(String code) {
         try (Socket socket = server.accept()) {
             socket.setSoTimeout(TransportConstants.CONNECT_TIMEOUT);
             byte[] key = PasscodeUtility.agree(socket, code, true);
             try (ChannelService channel = ChannelService.open(socket, key, true)) {
-                String mac = channel.input().readUTF();
+                String device = channel.input().readUTF();
+                // Empty means the address the device has just connected to.
+                channel.output().writeUTF(pairing.isHub() ? "" : pairing.host());
                 channel.output().writeInt(pairing.port());
                 channel.output().write(pairing.secret());
                 channel.output().flush();
-                return channel.input().readBoolean() ? mac : null;
+                return channel.input().readBoolean() ? device : null;
             }
         } catch (IOException e) {
             return null;

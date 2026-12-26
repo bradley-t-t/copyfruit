@@ -54,6 +54,8 @@ jobs:
           - { runner: macos-26, archive: Copyfruit-mac-apple-silicon.zip }
           - { runner: macos-26-intel, archive: Copyfruit-mac-intel.zip }
           - { runner: windows-latest, archive: Copyfruit-windows-setup.exe }
+          - { runner: ubuntu-24.04, archive: Copyfruit-linux-x64.tar.gz }
+          - { runner: ubuntu-24.04-arm, archive: Copyfruit-linux-arm64.tar.gz }
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
     defaults:
@@ -101,7 +103,7 @@ jobs:
           sed "s/version=VERSION/version=$VERSION/" ../../scripts/install.sh | COPYFRUIT_DOWNLOADS="file://$PWD" sh
           for _ in $(seq 30); do pgrep -f /Applications/Copyfruit.app && break; sleep 1; done
           pgrep -f /Applications/Copyfruit.app
-          /Applications/Copyfruit.app/Contents/MacOS/Copyfruit help | grep 'On the PC'
+          /Applications/Copyfruit.app/Contents/MacOS/Copyfruit help | grep 'On the first computer'
       - name: Pack the Windows installer and run it
         if: runner.os == 'Windows'
         run: |
@@ -111,8 +113,19 @@ jobs:
           MSYS_NO_PATHCONV=1 "build/app/$ARCHIVE" /VERYSILENT /SUPPRESSMSGBOXES
           for _ in $(seq 30); do [ -f "$LOCALAPPDATA/Copyfruit/running.pid" ] && break; sleep 1; done
           cat "$LOCALAPPDATA/Copyfruit/running.pid"
-          '/c/Program Files/Copyfruit/copyfruit-cli.exe' help | grep 'On the PC'
+          '/c/Program Files/Copyfruit/copyfruit-cli.exe' help | grep 'On the first computer'
           netsh advfirewall firewall show rule name=Copyfruit
+      - name: Pack the Linux app and install it the way the setup guide says
+        if: runner.os == 'Linux'
+        run: |
+          cd build/app
+          tar -czf "$ARCHIVE" Copyfruit
+          sha256sum "$ARCHIVE" > SHA256SUMS.txt
+          Xvfb :9 &
+          sed "s/version=VERSION/version=$VERSION/" ../../scripts/install.sh | DISPLAY=:9 COPYFRUIT_DOWNLOADS="file://$PWD" sh
+          for _ in $(seq 30); do [ -f ~/.local/share/copyfruit/running.pid ] && break; sleep 1; done
+          cat ~/.local/share/copyfruit/running.pid ~/.config/autostart/copyfruit.desktop
+          ~/.local/bin/copyfruit help | grep 'On the first computer'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ matrix.archive }}
@@ -138,7 +151,7 @@ jobs:
           cat > notes.txt <<'NOTES'
           **Windows PC:** open `Copyfruit-windows-setup.exe`.
 
-          **Mac:** paste this line in Terminal.
+          **Mac or Linux:** paste this line in Terminal.
 
           ```
           curl -fsSL https://github.com/bradley-t-t/copyfruit/releases/latest/download/install.sh | sh

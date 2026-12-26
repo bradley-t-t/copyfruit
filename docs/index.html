@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Set up Copyfruit</title>
-<meta name="description" content="Set up Copyfruit on a Windows PC and a Mac, so a copy made on an iPhone, a Mac or the PC can be pasted on any of the others.">
+<meta name="description" content="Set up Copyfruit on Windows, Mac and Linux, so a copy made on one computer or an iPhone can be pasted on any of the others.">
 <link rel="canonical" href="https://bradley-t-t.github.io/copyfruit/">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <style>
@@ -51,41 +51,45 @@ footer { padding: 28px 0 56px; border-top: 1px solid var(--line); color: var(--q
 <header>
   <div class="brand"><img src="icon.svg" alt="">Copyfruit</div>
   <h1>Set up your shared clipboard</h1>
-  <p>Copy on an iPhone, a Mac or a Windows PC, and paste on any of the others. Install Copyfruit on the PC, then on the Mac, and connect them with a code.</p>
+  <p>Copy on one device and paste on another: Windows, Mac, Linux and iPhone. Install Copyfruit on each computer, then connect them with a code.</p>
 </header>
 <main>
   <section>
     <h2>Before you start</h2>
     <ul>
-      <li>A PC with Windows 10 or 11.</li>
-      <li>A Mac with macOS {{macos}} or later that stays on. The PC gets your iPhone and Mac copies through it.</li>
-      <li>Both on the same home or office network.</li>
-      <li>For the iPhone: the Mac and iPhone use the same Apple Account, with Wi-Fi, Bluetooth and <a href="https://support.apple.com/en-us/102430">Handoff</a> on. If you can already copy on one and paste on the other, this part is ready.</li>
+      <li>Two or more computers on the same home or office network. Any mix works: Windows 10 or 11, macOS {{macos}} or later, and Linux.</li>
+      <li>One of them stays on. The others connect to it, so start with that one.</li>
+      <li>On Linux: GNOME, KDE Plasma, Sway or Hyprland, or any desktop in an X11 session.</li>
+      <li>For an iPhone: one of the computers is a Mac that uses the same Apple Account, with Wi-Fi, Bluetooth and <a href="https://support.apple.com/en-us/102430">Handoff</a> on. If you can already copy on one and paste on the other, this part is ready.</li>
     </ul>
   </section>
-  <section class="step">
-    <div>
-      <h2>1. Install on the PC</h2>
-      <p>Open the installer and choose Yes when Windows asks for approval.</p>
-      <a class="button" href="https://github.com/bradley-t-t/copyfruit/releases/latest/download/Copyfruit-windows-setup.exe">Download for Windows</a>
-      <p class="note">If you see "Windows protected your PC", choose More info, then Run anyway.</p>
-      <p>Copyfruit opens and shows a code. Leave the window open.</p>
-    </div>
-    <img src="pc.png" {{pc-size}} alt="The Copyfruit window on the PC, showing an eight-digit code">
-  </section>
   <section>
-    <h2>2. Install on the Mac</h2>
-    <p>Open Terminal: press Command and Space, type Terminal and press Return. Then paste this line and press Return.</p>
+    <h2>1. Install on each computer</h2>
+    <h3>Windows</h3>
+    <p>Open the installer and choose Yes when Windows asks for approval.</p>
+    <a class="button" href="https://github.com/bradley-t-t/copyfruit/releases/latest/download/Copyfruit-windows-setup.exe">Download for Windows</a>
+    <p class="note">If you see "Windows protected your PC", choose More info, then Run anyway.</p>
+    <h3>Mac and Linux</h3>
+    <p>Open Terminal. On a Mac, press Command and Space, type Terminal and press Return. Then paste this line and press Return.</p>
     <div class="line"><code id="command"><span>curl -fsSL </span><wbr><span>https://github.com/bradley-t-t/copyfruit/</span><wbr><span>releases/latest/download/install.sh </span><wbr><span>| sh</span></code></div>
     <button class="button" id="copy" type="button">Copy the Line</button>
   </section>
   <section class="step">
     <div>
-      <h2>3. Connect them</h2>
-      <p>Copyfruit opens on the Mac. If macOS asks to let it find devices on your local network, choose Allow.</p>
-      <p>Type the code from the PC and choose <samp>Connect</samp>. When both windows say <samp>Connected</samp>, you can close them. Copyfruit keeps running and starts by itself when you sign in.</p>
+      <h2>2. Show a code on the first computer</h2>
+      <p>Use the one that stays on. On Windows and Linux, Copyfruit opens and shows a code. On a Mac, choose <samp>Show a Code Instead</samp>.</p>
+      <p>Leave the window open.</p>
     </div>
-    <img src="mac.png" {{mac-size}} alt="The Copyfruit window on the Mac, asking for the code">
+    <img src="offer.png" {{offer-size}} alt="The Copyfruit window showing an eight-digit code">
+  </section>
+  <section class="step">
+    <div>
+      <h2>3. Type it on the other</h2>
+      <p>On Windows and Linux, choose <samp>Type a Code Instead</samp> first. On a Mac, if macOS asks to let Copyfruit find devices on your local network, choose Allow.</p>
+      <p>Type the code and choose <samp>Connect</samp>. When both windows say <samp>Connected</samp>, you can close them. Copyfruit keeps running and starts by itself when you sign in.</p>
+      <p>To add one more, choose <samp>Connect Another Device</samp> on any connected computer and type the new code on the one you are adding.</p>
+    </div>
+    <img src="join.png" {{join-size}} alt="The Copyfruit window asking for the code">
   </section>
   <section>
     <h2>Files from an iPhone</h2>
@@ -94,25 +98,30 @@ footer { padding: 28px 0 56px; border-top: 1px solid var(--line); color: var(--q
   </section>
   <section>
     <h2>If something is wrong</h2>
-    <details><summary>The Mac cannot find the PC</summary><p>Check that Copyfruit is open on the PC and shows a code, and that both are on the same network. A guest network or a VPN can keep them apart. You can also type the address the PC shows under its code.</p></details>
+    <details><summary>No device answers</summary><p>Check that Copyfruit is open on the other computer and shows a code, and that both are on the same network. A guest network, a VPN or a firewall can keep them apart. You can also type the address the other one shows under its code. A firewall on the first computer has to let in port {{port}}, and port {{pairing-port}} while it shows a code, for both TCP and UDP.</p></details>
     <details><summary>The Mac says it has no network access</summary><p>In System Settings, open Privacy &amp; Security, then Local Network, and turn on Copyfruit.</p></details>
-    <details><summary>The code does not match</summary><p>The PC shows a new code after {{code-tries}} wrong tries and each time its window opens. Type the one it shows now.</p></details>
-    <details><summary>It was connected and stopped</summary><p>Open Copyfruit on both. The window says what is missing. The PC has to be on and signed in, and the Mac has to be awake.</p></details>
-    <details><summary>The Mac and PC share copies, but the iPhone does not</summary><p>Copy on the iPhone and paste on the Mac. If that fails, turn Bluetooth, Wi-Fi and Handoff off and on again on both. Copyfruit relies on Apple's own clipboard sharing for the iPhone.</p></details>
+    <details><summary>The code does not match</summary><p>There is a new code after {{code-tries}} wrong tries and each time the window opens. Type the one it shows now.</p></details>
+    <details><summary>It was connected and stopped</summary><p>Open Copyfruit on each computer. The window says what is missing. The first computer, the one that stays on, has to be awake and signed in, and so does the Mac your iPhone copies go through.</p></details>
+    <details><summary>The versions are different</summary><p>Computers with different versions of Copyfruit may not connect. Update each one.</p></details>
+    <details><summary>The Mac shares copies, but the iPhone does not</summary><p>Copy on the iPhone and paste on the Mac. If that fails, turn Bluetooth, Wi-Fi and Handoff off and on again on both. Copyfruit relies on Apple's own clipboard sharing for the iPhone.</p></details>
+    <details><summary>Copyfruit does not start when I sign in to Linux</summary><p>Some desktops, such as Sway, Hyprland and i3, start only what their own settings name. Add <code>~/.local/bin/copyfruit run</code> there.</p></details>
     <details><summary>A copy did not arrive</summary><p>A copy can hold up to {{copy-limit}} of files. Copies a password manager marks as private are never sent.</p></details>
   </section>
   <section>
     <h2>Update or remove</h2>
     <h3>Update</h3>
-    <p>Open Copyfruit. When a new version is out, choose <samp>Update</samp> at the bottom of the window. Do this on both computers.</p>
-    <h3>Remove from the PC</h3>
+    <p>Open Copyfruit. When a new version is out, choose <samp>Update</samp> at the bottom of the window. Do this on every computer.</p>
+    <h3>Remove from Windows</h3>
     <p>Uninstall Copyfruit in Settings, under Apps.</p>
-    <h3>Remove from the Mac</h3>
+    <h3>Remove from a Mac</h3>
     <p>Paste this line in Terminal and press Return.</p>
     <div class="line"><code><span>/Applications/Copyfruit.app/</span><wbr><span>Contents/MacOS/Copyfruit </span><wbr><span>uninstall &amp;&amp; </span><wbr><span>rm -rf /Applications/Copyfruit.app</span></code></div>
+    <h3>Remove from Linux</h3>
+    <p>Paste this line in a terminal and press Return.</p>
+    <div class="line"><code><span>~/.local/bin/copyfruit uninstall &amp;&amp; </span><wbr><span>rm -rf ~/.local/share/copyfruit </span><wbr><span>~/.local/bin/copyfruit </span><wbr><span>~/.local/share/applications/copyfruit.desktop</span></code></div>
   </section>
 </main>
-<footer>This guide is for Copyfruit {{version}}. The connection between the PC and the Mac is encrypted, and copies go straight from one to the other. Copyfruit is open source. <a href="https://github.com/bradley-t-t/copyfruit">See the code</a> or <a href="https://github.com/bradley-t-t/copyfruit/issues">report a problem</a>.</footer>
+<footer>This guide is for Copyfruit {{version}}. The connection between your devices is encrypted, and copies go only from one of them to another. Copyfruit is open source. <a href="https://github.com/bradley-t-t/copyfruit">See the code</a> or <a href="https://github.com/bradley-t-t/copyfruit/issues">report a problem</a>.</footer>
 <script>
 const button = document.getElementById("copy")
 button.addEventListener("click", async () => {

@@ -12,13 +12,14 @@ import java.net.Socket;
 import java.util.ArrayList;
 import java.util.List;
 
-/// Runs on the Mac during setup, and gets the pairing from the PC that shows the typed code.
+/// Runs during setup on the device where the code is typed, and gets the pairing from the one that
+/// shows it.
 public final class PairingGuestService {
     private PairingGuestService() {
     }
 
     /// Why setup could not finish, in the terms the window explains.
-    public enum Problem { NO_NETWORK, NO_PC, UNREACHABLE, WRONG_CODE }
+    public enum Problem { NO_NETWORK, NO_DEVICE, UNREACHABLE, WRONG_CODE, OUTDATED }
 
     public static final class PairingException extends Exception {
         private final Problem problem;
@@ -33,11 +34,11 @@ public final class PairingGuestService {
         }
     }
 
-    /// Looks for the PC when no address is given. When several PCs are in setup at once, the code
-    /// tells which one is meant.
+    /// Looks for the other device when no address is given. When several show a code at once, the
+    /// code tells which one is meant.
     public static Pairing pair(String code, String address, String name) throws PairingException {
         List<String> addresses = address.isBlank() ? search() : List.of(address.strip());
-        PairingException problem = new PairingException(Problem.NO_PC, null);
+        PairingException problem = new PairingException(Problem.NO_DEVICE, null);
         for (String candidate : addresses) {
             try {
                 return join(candidate, code, name);
@@ -74,12 +75,15 @@ public final class PairingGuestService {
         try (ChannelService channel = ChannelService.open(socket, key, false)) {
             channel.output().writeUTF(name);
             channel.output().flush();
+            String hub = channel.input().readUTF();
             int port = channel.input().readInt();
             byte[] secret = new byte[Pairing.SECRET_BYTES];
             channel.input().readFully(secret);
             channel.output().writeBoolean(true);
             channel.output().flush();
-            return new Pairing(address, port, secret, null);
+            return new Pairing(hub.isEmpty() ? address : hub, port, secret, null, false);
+        } catch (ChannelService.VersionException e) {
+            throw new PairingException(Problem.OUTDATED, e);
         } catch (IOException e) {
             throw new PairingException(Problem.WRONG_CODE, e);
         }

@@ -59,7 +59,7 @@ jobs:
         env:
           ADDRESS: ${{ steps.publish.outputs.page_url }}
         run: |
-          for file in index.html pc.png mac.png; do
+          for file in index.html offer.png join.png; do
             for try in $(seq 12); do
               curl -fsSL "$ADDRESS$file?$GITHUB_SHA-$try" | cmp - "dist/$file" && continue 2
               sleep 5

@@ -35,7 +35,7 @@ Name: "{autoprograms}\Copyfruit"; Filename: "{app}\Copyfruit.exe"
 
 [Run]
 ; A firewall prompt that was once dismissed leaves a rule that blocks, and blocking wins.
-Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=all program=""{app}\Copyfruit.exe"""; Flags: runhidden; StatusMsg: "Allowing your Mac to connect..."
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=all program=""{app}\Copyfruit.exe"""; Flags: runhidden; StatusMsg: "Allowing your other devices to connect..."
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""Copyfruit"" dir=in action=allow program=""{app}\Copyfruit.exe"" profile=any remoteip=localsubnet"; Flags: runhidden
 Filename: "{app}\Copyfruit.exe"; Flags: nowait runasoriginaluser
 

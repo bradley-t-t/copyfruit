@@ -2,6 +2,7 @@ package services.setups;
 
 import constants.transport.TransportConstants;
 import models.pairings.Pairing;
+import models.platforms.Platform;
 import services.network.DiscoveryService;
 import services.pairings.PairingGuestService;
 import services.pairings.PairingHostService;
@@ -12,31 +13,38 @@ import services.updates.UpdateService;
 
 import java.io.IOException;
 import java.net.InetAddress;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Optional;
 import java.util.function.Consumer;
 
-/// Does what the setup window asks for: starts the program in the background and pairs the two
-/// computers.
+/// Does what the setup window asks for: starts the program in the background and pairs this
+/// computer with other devices.
 public class SetupService {
     private final PairingService pairings;
     private final StartupService startup;
     private final StatusService status;
-    private final boolean isWindows;
+    private final Platform platform;
     private PairingHostService host;
 
-    public SetupService(PairingService pairings, StartupService startup, StatusService status, boolean isWindows) {
+    public SetupService(PairingService pairings, StartupService startup, StatusService status, Platform platform) {
         this.pairings = pairings;
         this.startup = startup;
         this.status = status;
-        this.isWindows = isWindows;
+        this.platform = platform;
     }
 
-    public boolean isWindows() {
-        return isWindows;
+    public Platform platform() {
+        return platform;
     }
 
     public boolean isPaired() throws IOException {
         return pairings.load().isPresent();
+    }
+
+    /// Whether other devices connect to this computer, and not this one to another.
+    public boolean isHub() throws IOException {
+        return pairings.load().filter(Pairing::isHub).isPresent();
     }
 
     public StatusService.State state() {
@@ -44,10 +52,10 @@ public class SetupService {
     }
 
     public boolean areFilesRefused() {
-        return !isWindows && status.areFilesRefused();
+        return platform == Platform.MAC && status.areFilesRefused();
     }
 
-    /// The address a Mac can type when it cannot find this PC.
+    /// The address to type on a device that cannot find this one.
     public String address() throws IOException {
         return PairingService.localAddress();
     }
@@ -59,21 +67,32 @@ public class SetupService {
 
     /// Starts the program in the background now and at every sign-in, unless it already runs.
     public void start() throws Exception {
-        if (isWindows) {
-            pairings.loadOrCreate();
-        } else if (!isPaired()) {
-            // macOS asks for the Local Network permission on the first use, and answers slowly.
-            try {
-                DiscoveryService.find(TransportConstants.PAIRING_PORT, DiscoveryService.SETUP_KEY, true);
-            } catch (IOException e) {
-                // Expected until the question is answered. Connecting searches again and explains.
-            }
+        if (platform == Platform.MAC && !isPaired()) {
+            requestNetwork();
             return;
         }
+        pairings.loadOrCreate();
         if (!startup.isRunning()) startup.install();
     }
 
-    /// Shows codes on the PC until stopPairing.
+    /// macOS asks for the Local Network permission on the first use, and answers slowly.
+    private static void requestNetwork() {
+        try {
+            DiscoveryService.find(TransportConstants.PAIRING_PORT, DiscoveryService.SETUP_KEY, true);
+        } catch (IOException e) {
+            // Expected until the question is answered. Connecting searches again and explains.
+        }
+    }
+
+    /// Prepares this computer to show a code. One that is in no group, or whose hub is out of reach,
+    /// starts a group of its own.
+    public void becomeHost() throws Exception {
+        if (isPaired() && (isHub() || state() == StatusService.State.CONNECTED)) return;
+        pairings.createHub();
+        startup.install();
+    }
+
+    /// Shows codes until stopPairing.
     public synchronized void offerPairing(Consumer<String> onCode, Consumer<String> onPaired) throws IOException {
         stopPairing();
         host = new PairingHostService(pairings.loadOrCreate(), name(), onCode, onPaired);
@@ -84,7 +103,7 @@ public class SetupService {
         host = null;
     }
 
-    /// Joins the PC that shows this code, from the Mac.
+    /// Joins the device that shows this code.
     public void join(String code, String address) throws Exception {
         Pairing pairing = PairingGuestService.pair(code, address, name());
         pairings.save(pairing);
@@ -97,13 +116,17 @@ public class SetupService {
         startup.install();
     }
 
-    private String name() {
+    /// What this computer is called on its network.
+    public static String name() {
         String windows = System.getenv("COMPUTERNAME");
         if (windows != null) return windows;
         try {
+            // Java only knows the name of a Linux computer when its network does.
+            Path linux = Path.of("/proc/sys/kernel/hostname");
+            if (Files.exists(linux)) return Files.readString(linux).strip();
             return InetAddress.getLocalHost().getHostName();
         } catch (IOException e) {
-            return "Mac";
+            return "Computer";
         }
     }
 }

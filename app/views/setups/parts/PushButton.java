@@ -12,7 +12,7 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 
-/// A button that looks the same on both systems. The main one is filled, and any other is outlined.
+/// A button that looks the same on every system. The main one is filled, and any other is outlined.
 public final class PushButton extends JButton {
     private final boolean isMain;
 

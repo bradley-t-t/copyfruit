@@ -1,6 +1,8 @@
 import models.pairings.Pairing;
+import models.platforms.Platform;
 import services.clipboards.ClipSyncService;
 import services.clipboards.ClipboardService;
+import services.clipboards.LinuxClipboardService;
 import services.clipboards.MacClipboardService;
 import services.clipboards.WindowsClipboardService;
 import services.files.ReceivedFileService;
@@ -21,19 +23,25 @@ import java.nio.channels.FileLock;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.time.Duration;
+import java.util.Optional;
 
-/// Entry point. The PC runs the hub and a Mac runs the link that joins it.
+/// Entry point. One computer runs the hub, and every other device runs the link that joins it.
 public final class Copyfruit {
-    private static final boolean IS_WINDOWS = System.getProperty("os.name").startsWith("Windows");
+    private static final Platform PLATFORM = Platform.current();
+    /// Longer than the wait for the desktop, so the program from before has always given up by then.
+    private static final int START_ATTEMPTS = 30;
+    private static final Duration DESKTOP_WAIT = Duration.ofSeconds(15);
+    private static final int START_DELAY = 1_000;
     private static final String USAGE = """
             copyfruit alone opens the setup window. The commands do the same without one.
 
-            On the PC:   copyfruit install                     start now and at every sign-in, and show the pairing code
-            On the Mac:  copyfruit pair <code> [PC address] [SOCKS proxy]    join the PC
-                         copyfruit install                     start now and at every sign-in
+            On the first computer:  copyfruit install          start now and at every sign-in, and show the pairing code
+            On any other:           copyfruit pair <code> [address] [SOCKS proxy]    join the first computer
+                                    copyfruit install          start now and at every sign-in
 
-            Either one:  copyfruit run                         run in this window
-                         copyfruit uninstall                   stop starting at sign-in""";
+            On any of them:         copyfruit run              run in this window
+                                    copyfruit uninstall        stop starting at sign-in""";
 
     private Copyfruit() {
     }
@@ -43,24 +51,24 @@ public final class Copyfruit {
         System.setProperty("java.awt.headless", Boolean.toString(!command.isEmpty()));
         Path folder = Files.createDirectories(folder());
         PairingService pairings = new PairingService(folder);
-        StartupService startup = new StartupService(folder, IS_WINDOWS);
+        StartupService startup = new StartupService(folder, PLATFORM);
         StatusService status = new StatusService(folder);
         switch (command) {
-            case "" -> new SetupView(new SetupService(pairings, startup, status, IS_WINDOWS)).open();
+            case "" -> new SetupView(new SetupService(pairings, startup, status, PLATFORM)).open();
             case "pair" -> pair(pairings, args);
             case "install" -> {
-                Pairing pairing = pairing(pairings);
+                Pairing pairing = pairings.loadOrCreate();
                 startup.install();
-                System.out.println(IS_WINDOWS ? "Pairing code: " + pairing.code() : "Copyfruit is running.");
+                System.out.println(pairing.isHub() ? "Pairing code: " + pairing.code() : "Copyfruit is running.");
             }
             case "uninstall" -> startup.uninstall();
-            case "run" -> run(folder, pairing(pairings), pairings, startup, status);
+            case "run" -> run(folder, pairings, startup, status);
             default -> System.out.println(USAGE);
         }
     }
 
     private static void pair(PairingService pairings, String[] args) throws IOException {
-        if (IS_WINDOWS || args.length < 2) {
+        if (args.length < 2) {
             System.out.println(USAGE);
             return;
         }
@@ -71,23 +79,22 @@ public final class Copyfruit {
         System.out.println("Paired.");
     }
 
-    private static Pairing pairing(PairingService pairings) throws IOException {
-        if (IS_WINDOWS) return pairings.loadOrCreate();
-        return pairings.load().orElseThrow(() -> new IllegalStateException("Run copyfruit pair with the code from the PC first"));
-    }
-
-    private static void run(Path folder, Pairing pairing, PairingService pairings, StartupService startup, StatusService status) throws Exception {
+    private static void run(Path folder, PairingService pairings, StartupService startup, StatusService status) throws Exception {
         LogService log = new LogService(folder);
         try (FileChannel only = FileChannel.open(folder.resolve("running.lock"), StandardOpenOption.CREATE, StandardOpenOption.WRITE)) {
-            FileLock held = only.tryLock();
-            if (held == null) {
+            if (!isOnlyOne(only)) {
                 log.write("already running");
                 return;
             }
             status.set(StatusService.State.STARTING);
             startup.announce();
-            ClipboardService clipboard = IS_WINDOWS ? new WindowsClipboardService() : new MacClipboardService();
-            ClipSyncService sync = new ClipSyncService(clipboard, log, IS_WINDOWS);
+            Pairing pairing = pairings.loadOrCreate();
+            ClipboardService clipboard = switch (PLATFORM) {
+                case WINDOWS -> new WindowsClipboardService();
+                case MAC -> new MacClipboardService();
+                default -> openLinuxClipboard(startup, status, log);
+            };
+            ClipSyncService sync = new ClipSyncService(clipboard, log, pairing.isHub(), PLATFORM);
             sync.start();
             SessionService session = new SessionService(sync, new ClipTransferService(new ReceivedFileService(folder)), log, status, () -> {
                 try {
@@ -96,17 +103,70 @@ public final class Copyfruit {
                     log.write("could not open the window: " + e.getMessage());
                 }
             });
-            if (IS_WINDOWS) {
-                new HubService(pairing, session, log, status).run();
+            if (pairing.isHub()) {
+                new HubService(pairing, session, log, status, PLATFORM).run();
             } else {
-                new LinkService(pairing, pairings, session, log, status).run();
+                new LinkService(pairing, pairings, session, log, status, pairings.hello(SetupService.name())).run();
             }
         }
     }
 
+    /// After a quick sign-out and sign-in on Linux, the program from before may take a moment to end.
+    private static boolean isOnlyOne(FileChannel only) throws IOException, InterruptedException {
+        for (int attempt = 1; ; attempt++) {
+            FileLock held = only.tryLock();
+            if (held != null) return true;
+            if (PLATFORM != Platform.LINUX || attempt == START_ATTEMPTS) return false;
+            Thread.sleep(START_DELAY);
+        }
+    }
+
+    /// Linux does not end a program at sign-out, so this one ends when its desktop does. When only
+    /// the clipboard's part of the desktop went down and came back, it starts again first.
+    private static ClipboardService openLinuxClipboard(StartupService startup, StatusService status, LogService log) throws Exception {
+        Optional<LinuxClipboardService> found = awaitDesktop(status, log);
+        if (found.isEmpty()) {
+            log.write("no desktop to share the clipboard of");
+            System.exit(1);
+        }
+        LinuxClipboardService clipboard = found.get();
+        new Thread(() -> {
+            try {
+                clipboard.awaitEnd();
+                log.write("the desktop has gone away");
+                if (awaitDesktop(status, log).isPresent()) startup.restart();
+            } catch (IOException | InterruptedException e) {
+                log.write("could not start again: " + e.getMessage());
+            }
+            System.exit(0);
+        }, "desktop").start();
+        return clipboard;
+    }
+
+    private static Optional<LinuxClipboardService> awaitDesktop(StatusService status, LogService log) throws InterruptedException {
+        long end = System.nanoTime() + DESKTOP_WAIT.toNanos();
+        for (boolean isFirst = true; System.nanoTime() < end; isFirst = false) {
+            try {
+                return Optional.of(new LinuxClipboardService());
+            } catch (LinuxClipboardService.UnsupportedException e) {
+                log.write(e.getMessage());
+                status.set(StatusService.State.NO_CLIPBOARD);
+                e.awaitEnd();
+                return Optional.empty();
+            } catch (IOException e) {
+                if (isFirst) log.write("waiting for the desktop: " + e.getMessage());
+                Thread.sleep(START_DELAY);
+            }
+        }
+        return Optional.empty();
+    }
+
     private static Path folder() {
-        return IS_WINDOWS
-                ? Path.of(System.getenv("LOCALAPPDATA"), "Copyfruit")
-                : Path.of(System.getProperty("user.home"), "Library", "Application Support", "Copyfruit");
+        String home = System.getProperty("user.home");
+        return switch (PLATFORM) {
+            case WINDOWS -> Path.of(System.getenv("LOCALAPPDATA"), "Copyfruit");
+            case MAC -> Path.of(home, "Library", "Application Support", "Copyfruit");
+            default -> Path.of(home, ".local", "share", "copyfruit");
+        };
     }
 }

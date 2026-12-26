@@ -15,7 +15,9 @@ public final class StatusService {
         this.refused = folder.resolve("files-refused");
     }
 
-    public enum State { STARTING, WAITING, CONNECTED, NO_NETWORK }
+    /// OUTDATED means that this device and the hub run versions that cannot talk to each other.
+    /// NO_CLIPBOARD means that the desktop keeps its clipboard from programs in the background.
+    public enum State { STARTING, WAITING, CONNECTED, NO_NETWORK, OUTDATED, NO_CLIPBOARD }
 
     public synchronized void set(State state) {
         Path next = file.resolveSibling("status.new");

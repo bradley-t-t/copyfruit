@@ -3,11 +3,11 @@ package services.transport;
 import constants.transport.TransportConstants;
 
 import javax.crypto.Cipher;
-import javax.crypto.KDF;
 import javax.crypto.KeyAgreement;
+import javax.crypto.Mac;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
-import javax.crypto.spec.HKDFParameterSpec;
+import javax.crypto.spec.SecretKeySpec;
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
 import java.io.DataInputStream;
@@ -31,7 +31,9 @@ import java.util.Arrays;
 /// secret, so only a paired device can read or write, and an old recording stays unreadable even
 /// if the secret leaks later.
 public final class ChannelService implements AutoCloseable {
-    private static final byte[] MAGIC = "COPYFRUIT2".getBytes(StandardCharsets.US_ASCII);
+    private static final byte[] MAGIC = "COPYFRUIT3".getBytes(StandardCharsets.US_ASCII);
+    private static final int FAMILY_BYTES = MAGIC.length - 1;
+    private static final String KEY_HASH = "HmacSHA256";
     private static final int PUBLIC_KEY_BYTES = 44;
     private static final int RECORD_BYTES = 64 * 1024;
     private static final int TAG_BYTES = 16;
@@ -51,7 +53,11 @@ public final class ChannelService implements AutoCloseable {
         rawOutput.write(MAGIC);
         rawOutput.write(ownKey);
         rawOutput.flush();
-        if (!Arrays.equals(rawInput.readNBytes(MAGIC.length), MAGIC)) throw new IOException("Not a Copyfruit device");
+        byte[] magic = rawInput.readNBytes(MAGIC.length);
+        if (!Arrays.equals(magic, MAGIC)) {
+            boolean isFamily = magic.length == MAGIC.length && Arrays.equals(magic, 0, FAMILY_BYTES, MAGIC, 0, FAMILY_BYTES);
+            throw isFamily ? new VersionException() : new IOException("Not a Copyfruit device");
+        }
         byte[] otherKey = rawInput.readNBytes(PUBLIC_KEY_BYTES);
         PublicKey other = KeyFactory.getInstance("X25519").generatePublic(new X509EncodedKeySpec(otherKey));
         KeyAgreement agreement = KeyAgreement.getInstance("X25519");
@@ -71,6 +77,13 @@ public final class ChannelService implements AutoCloseable {
         socket.setSoTimeout(TransportConstants.SILENCE_LIMIT);
     }
 
+    /// The other device runs a Copyfruit that speaks another version of this connection.
+    public static final class VersionException extends IOException {
+        private VersionException() {
+            super("The other device has another version of Copyfruit");
+        }
+    }
+
     /// Throws IOException when the other end is not paired with this one.
     public static ChannelService open(Socket socket, byte[] secret, boolean isHub) throws IOException {
         try {
@@ -88,6 +101,11 @@ public final class ChannelService implements AutoCloseable {
         return output;
     }
 
+    /// Gives the connection up after this many milliseconds with nothing heard.
+    public void limitSilence(int milliseconds) throws IOException {
+        socket.setSoTimeout(milliseconds);
+    }
+
     @Override
     public void close() throws IOException {
         socket.close();
@@ -103,8 +121,15 @@ public final class ChannelService implements AutoCloseable {
     private static SecretKey derive(byte[] shared, byte[] secret, String role, byte[] context) throws GeneralSecurityException {
         byte[] label = role.getBytes(StandardCharsets.US_ASCII);
         byte[] info = ByteBuffer.allocate(label.length + context.length).put(label).put(context).array();
-        return KDF.getInstance("HKDF-SHA256").deriveKey("AES",
-                HKDFParameterSpec.ofExtract().addIKM(shared).addSalt(secret).thenExpand(info, 32));
+        // HKDF by hand, because Android has no ready one. One round gives the 32 bytes needed.
+        byte[] extracted = hash(secret, shared);
+        return new SecretKeySpec(hash(extracted, ByteBuffer.allocate(info.length + 1).put(info).put((byte) 1).array()), "AES");
+    }
+
+    private static byte[] hash(byte[] key, byte[] data) throws GeneralSecurityException {
+        Mac mac = Mac.getInstance(KEY_HASH);
+        mac.init(new SecretKeySpec(key, KEY_HASH));
+        return mac.doFinal(data);
     }
 
     /// The record number is the nonce, so a dropped, repeated or reordered record fails to open.
