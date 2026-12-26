@@ -1,5 +1,7 @@
 package services.startup;
 
+import models.platforms.Platform;
+
 import java.io.IOException;
 import java.net.URISyntaxException;
 import java.nio.file.Files;
@@ -9,35 +11,55 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
-/// Keeps a copy of the program in its own folder and starts it at every sign-in.
+/// Starts the program in the background now and at every sign-in.
 public final class StartupService {
     private static final String LABEL = "io.github.bradley-t-t.copyfruit";
     private static final String RUN_KEY = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run";
     /// The program that opens no console window at sign-in, unlike the one that prints the pairing code.
     private static final String WINDOWLESS = "Copyfruit.exe";
+    private static final String AUTOSTART = "copyfruit.desktop";
     private static final Set<String> PROGRAMS = Set.of("javaw.exe", WINDOWLESS, "java", "Copyfruit");
+    /// What Linux adds to the name of a running program whose file was since replaced.
+    private static final String REPLACED = " (deleted)";
     private static final int START_ATTEMPTS = 50;
     private static final int START_DELAY = 200;
     private final Path folder;
-    private final boolean isWindows;
+    private final Platform platform;
 
-    public StartupService(Path folder, boolean isWindows) {
+    public StartupService(Path folder, Platform platform) {
         this.folder = folder;
-        this.isWindows = isWindows;
+        this.platform = platform;
     }
 
     public void install() throws IOException, InterruptedException, URISyntaxException {
-        if (isWindows) stop();
+        if (platform != Platform.MAC) stop();
         List<String> command = command();
-        if (isWindows) {
-            String line = String.join(" ", command.stream().map(part -> "\\\"" + part + "\\\"").toList());
-            run(true, "reg", "add", RUN_KEY, "/v", "Copyfruit", "/d", line, "/f");
-            new ProcessBuilder(command).start();
-        } else {
-            Files.createDirectories(agent().getParent());
-            Files.writeString(agent(), definition(command));
-            run(false, "launchctl", "bootout", session() + "/" + LABEL);
-            untilAccepted(() -> run(true, "launchctl", "bootstrap", session(), agent().toString()));
+        switch (platform) {
+            case WINDOWS -> {
+                String line = String.join(" ", command.stream().map(part -> "\\\"" + part + "\\\"").toList());
+                run(true, "reg", "add", RUN_KEY, "/v", "Copyfruit", "/d", line, "/f");
+                new ProcessBuilder(command).start();
+            }
+            case MAC -> {
+                Files.createDirectories(agent().getParent());
+                Files.writeString(agent(), definition(command));
+                run(false, "launchctl", "bootout", session() + "/" + LABEL);
+                untilAccepted(() -> run(true, "launchctl", "bootstrap", session(), agent().toString()));
+            }
+            default -> {
+                Files.createDirectories(autostart().getParent());
+                Files.writeString(autostart(), entry(command));
+                LaunchService.start(command);
+            }
+        }
+    }
+
+    /// Starts another copy of the background program, for one that is about to end.
+    public void restart() throws IOException, InterruptedException {
+        try {
+            LaunchService.start(command());
+        } catch (URISyntaxException e) {
+            throw new IOException(e);
         }
     }
 
@@ -47,23 +69,30 @@ public final class StartupService {
         if (packaged != null && packaged.contains("/AppTranslocation/")) {
             throw new IOException("Move Copyfruit to the Applications folder, then open it again");
         }
-        if (packaged != null) return List.of(isWindows ? Path.of(packaged).resolveSibling(WINDOWLESS).toString() : packaged, "run");
+        if (packaged != null) return List.of(platform == Platform.WINDOWS ? Path.of(packaged).resolveSibling(WINDOWLESS).toString() : packaged, "run");
         Path running = Path.of(StartupService.class.getProtectionDomain().getCodeSource().getLocation().toURI());
         Path program = folder.resolve("copyfruit.jar");
         if (!running.toRealPath().equals(program.toAbsolutePath())) {
             untilAccepted(() -> Files.copy(running, program, StandardCopyOption.REPLACE_EXISTING));
         }
-        Path java = Path.of(System.getProperty("java.home"), "bin", isWindows ? "javaw.exe" : "java");
+        Path java = Path.of(System.getProperty("java.home"), "bin", platform == Platform.WINDOWS ? "javaw.exe" : "java");
         return List.of(java.toString(), "-jar", program.toString(), "run");
     }
 
     public void uninstall() throws IOException, InterruptedException {
-        if (isWindows) {
-            stop();
-            run(false, "reg", "delete", RUN_KEY, "/v", "Copyfruit", "/f");
-        } else {
-            run(false, "launchctl", "bootout", session() + "/" + LABEL);
-            Files.deleteIfExists(agent());
+        switch (platform) {
+            case WINDOWS -> {
+                stop();
+                run(false, "reg", "delete", RUN_KEY, "/v", "Copyfruit", "/f");
+            }
+            case MAC -> {
+                run(false, "launchctl", "bootout", session() + "/" + LABEL);
+                Files.deleteIfExists(agent());
+            }
+            default -> {
+                stop();
+                Files.deleteIfExists(autostart());
+            }
         }
     }
 
@@ -84,9 +113,15 @@ public final class StartupService {
     public void openWindow() throws IOException {
         String packaged = System.getProperty("jpackage.app-path");
         if (packaged == null) return;
-        // The app is three folders above its program: Copyfruit.app/Contents/MacOS/Copyfruit.
-        Path app = Path.of(packaged).getParent().getParent().getParent();
-        new ProcessBuilder(isWindows ? List.of(packaged) : List.of("/usr/bin/open", app.toString())).start();
+        if (platform == Platform.MAC) {
+            // The app is three folders above its program: Copyfruit.app/Contents/MacOS/Copyfruit.
+            Path app = Path.of(packaged).getParent().getParent().getParent();
+            new ProcessBuilder("/usr/bin/open", app.toString()).start();
+        } else if (platform == Platform.LINUX) {
+            LaunchService.start(List.of(packaged));
+        } else {
+            new ProcessBuilder(packaged).start();
+        }
     }
 
     /// The name check matters because the system may since have given the same number to another
@@ -96,10 +131,11 @@ public final class StartupService {
         if (!Files.exists(record)) return Optional.empty();
         return ProcessHandle.of(Long.parseLong(Files.readString(record).strip()))
                 .filter(process -> !process.equals(ProcessHandle.current()))
-                .filter(process -> process.info().command().filter(name -> PROGRAMS.contains(Path.of(name).getFileName().toString())).isPresent());
+                .filter(process -> process.info().command().filter(name -> PROGRAMS.contains(Path.of(name).getFileName().toString().replace(REPLACED, ""))).isPresent());
     }
 
-    /// Windows cannot replace a program that is still running.
+    /// Windows cannot replace a program that is still running, and Linux has nothing that ends the old
+    /// one when a new one starts.
     private void stop() throws IOException {
         running().ifPresent(process -> {
             process.destroyForcibly();
@@ -112,7 +148,7 @@ public final class StartupService {
         void run() throws IOException, InterruptedException;
     }
 
-    /// Both systems refuse to put a new copy in place for a moment after the old one stops.
+    /// Windows and macOS refuse to put a new copy in place for a moment after the old one stops.
     private static void untilAccepted(Step step) throws IOException, InterruptedException {
         for (int attempt = 1; ; attempt++) {
             try {
@@ -127,6 +163,26 @@ public final class StartupService {
 
     private static Path agent() {
         return Path.of(System.getProperty("user.home"), "Library", "LaunchAgents", LABEL + ".plist");
+    }
+
+    private static Path autostart() {
+        String settings = System.getenv("XDG_CONFIG_HOME");
+        Path folder = settings == null || settings.isEmpty() ? Path.of(System.getProperty("user.home"), ".config") : Path.of(settings);
+        return folder.resolve("autostart").resolve(AUTOSTART);
+    }
+
+    /// What desktops read at sign-in to know what to start.
+    private static String entry(List<String> command) {
+        String line = String.join(" ", command.stream().map(part -> "\"" + part.replaceAll("([\"`$\\\\])", "\\\\\\\\$1").replace("%", "%%") + "\"").toList());
+        return """
+                [Desktop Entry]
+                Type=Application
+                Name=Copyfruit
+                Comment=Shares the clipboard with your other devices
+                Exec=%s
+                Icon=copyfruit
+                Terminal=false
+                """.formatted(line);
     }
 
     private static String session() throws IOException {

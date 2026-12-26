@@ -5,7 +5,7 @@ plugins {
     application
 }
 
-version = "0.4.0"
+version = "0.5.0"
 
 java {
     toolchain {
@@ -92,12 +92,15 @@ val packageApp by tasks.registering(Exec::class) {
         doFirst { launcher.writeText("win-console=true\n") }
         args("--add-launcher", "copyfruit-cli=${launcher.path}", "--icon", file("design/Copyfruit.ico").path)
     }
+    if (System.getProperty("os.name") == "Linux") {
+        doLast { file("docs/icon.svg").copyTo(target.get().file("Copyfruit/lib/copyfruit.svg").asFile) }
+    }
     if (isMac) {
         doLast {
             val app = target.get().dir("Copyfruit.app").asFile
             numberProgram(app.resolve("Contents/MacOS/Copyfruit"))
             runTool("plutil", "-replace", "NSLocalNetworkUsageDescription", "-string",
-                "Copyfruit finds your PC on this network and shares your clipboard with it.", app.resolve("Contents/Info.plist").path)
+                "Copyfruit finds your devices on this network and shares your clipboard with them.", app.resolve("Contents/Info.plist").path)
             runTool("codesign", "--force", "--deep", "--sign", identity, app.path)
         }
     }

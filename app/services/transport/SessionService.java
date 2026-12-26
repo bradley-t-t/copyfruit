@@ -1,7 +1,8 @@
 package services.transport;
 
-import constants.transport.TransportConstants;
 import models.clips.Clip;
+import models.pairings.Hello;
+import models.peers.Peer;
 import services.clipboards.ClipSyncService;
 import services.logs.LogService;
 import services.status.StatusService;
@@ -10,14 +11,10 @@ import java.io.DataOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.AccessDeniedException;
-import java.util.concurrent.locks.ReentrantLock;
-import java.util.function.Consumer;
 import java.util.function.Predicate;
 
 /// Carries copies over one connection until it drops.
 public final class SessionService {
-    private static final int HEARTBEAT = 0;
-    private static final int CLIP = 1;
     private final ClipSyncService sync;
     private final ClipTransferService transfer;
     private final LogService log;
@@ -33,40 +30,43 @@ public final class SessionService {
         this.onRefused = onRefused;
     }
 
-    /// Carries every copy both ways. Returns only by throwing, when the other computer goes away.
-    public void carry(ChannelService channel) throws IOException {
-        run(channel, clip -> true);
+    /// Carries every copy both ways. Returns only by throwing, when the other device goes away.
+    public void carry(ChannelService channel, Hello other) throws IOException {
+        run(channel, other, clip -> true);
     }
 
     /// Sends only the files copied on this Mac, which macOS lets no other Mac open.
-    public void sendFiles(ChannelService channel) throws IOException {
-        run(channel, clip -> !clip.files().isEmpty() && !clip.isRelayed());
+    public void sendFiles(ChannelService channel, Hello other) throws IOException {
+        run(channel, other, clip -> !clip.files().isEmpty() && !clip.isRelayed());
     }
 
     /// Takes copies and sends none back.
-    public void receive(ChannelService channel) throws IOException {
-        run(channel, null);
+    public void receive(ChannelService channel, Hello other) throws IOException {
+        run(channel, other, null);
     }
 
-    private void run(ChannelService channel, Predicate<Clip> outgoing) throws IOException {
-        ReentrantLock writing = new ReentrantLock();
-        Consumer<Clip> sender = clip -> {
-            if (outgoing.test(clip)) send(channel, writing, clip);
-        };
-        Thread heartbeat = Thread.ofVirtual().name("heartbeat").start(() -> beat(channel, writing));
+    private void run(ChannelService channel, Hello other, Predicate<Clip> outgoing) throws IOException {
+        channel.limitSilence(other.silence());
+        WireService wire = new WireService(channel, other.silence());
+        Peer peer = new Peer(other.key(), other.platform().isApple(),
+                outgoing == null ? null : clip -> outgoing.test(clip) && send(wire, clip));
         try {
-            if (outgoing != null) sync.connect(sender);
+            if (outgoing != null) sync.connect(peer);
             while (true) {
-                int kind = channel.input().readUnsignedByte();
-                if (kind == HEARTBEAT) continue;
-                if (kind != CLIP) throw new IOException("Unknown message");
-                ClipSyncService.Arrival arrival = sync.arriving(outgoing != null);
-                apply(transfer.receive(channel.input()), arrival);
+                switch (wire.next()) {
+                    case HEARTBEAT -> { }
+                    case RECEIVED -> sync.confirm(peer);
+                    case CLIP -> {
+                        ClipSyncService.Arrival arrival = sync.arriving(peer);
+                        Clip clip = transfer.receive(channel.input());
+                        wire.confirm();
+                        apply(clip, arrival);
+                    }
+                }
             }
         } finally {
-            sync.disconnect(sender);
-            heartbeat.interrupt();
-            channel.close();
+            sync.disconnect(peer);
+            wire.close();
         }
     }
 
@@ -78,14 +78,14 @@ public final class SessionService {
         }
     }
 
-    private void send(ChannelService channel, ReentrantLock writing, Clip clip) {
+    /// Returns false when nothing of the copy left this device.
+    private boolean send(WireService wire, Clip clip) {
         boolean[] begun = {false};
-        writing.lock();
         try {
-            transfer.send(clip, channel.output(), () -> {
+            wire.write(output -> transfer.send(clip, output, () -> {
                 begun[0] = true;
-                announce(channel.output());
-            });
+                announce(output);
+            }));
             log.write("sent " + clip.describe());
             if (clip.isRelayed() && !clip.files().isEmpty()) status.allowFiles();
         } catch (IOException | UncheckedIOException e) {
@@ -93,10 +93,9 @@ public final class SessionService {
                     ? " (macOS opens files from other Apple devices only to apps with Full Disk Access)" : ""));
             if (clip.isRelayed() && isRefused(e) && status.refuseFiles()) onRefused.run();
             // Half a copy is on the wire, so the only way back in step is a new connection.
-            if (begun[0]) close(channel);
-        } finally {
-            writing.unlock();
+            if (begun[0]) wire.close();
         }
+        return begun[0];
     }
 
     /// macOS reports a missing permission as a plain error, not as access denied.
@@ -106,36 +105,9 @@ public final class SessionService {
 
     private static void announce(DataOutputStream output) {
         try {
-            output.writeByte(CLIP);
+            output.writeByte(WireService.Kind.CLIP.ordinal());
         } catch (IOException e) {
             throw new UncheckedIOException(e);
-        }
-    }
-
-    private static void beat(ChannelService channel, ReentrantLock writing) {
-        try {
-            while (true) {
-                Thread.sleep(TransportConstants.HEARTBEAT);
-                writing.lock();
-                try {
-                    channel.output().writeByte(HEARTBEAT);
-                    channel.output().flush();
-                } finally {
-                    writing.unlock();
-                }
-            }
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        } catch (IOException e) {
-            close(channel);
-        }
-    }
-
-    private static void close(ChannelService channel) {
-        try {
-            channel.close();
-        } catch (IOException e) {
-            Thread.currentThread().interrupt();
         }
     }
 }

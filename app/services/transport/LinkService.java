@@ -1,7 +1,9 @@
 package services.transport;
 
 import constants.transport.TransportConstants;
+import models.pairings.Hello;
 import models.pairings.Pairing;
+import models.platforms.Platform;
 import services.logs.LogService;
 import services.network.DiscoveryService;
 import services.pairings.PairingService;
@@ -13,23 +15,25 @@ import java.net.Proxy;
 import java.net.Socket;
 import java.util.List;
 
-/// Runs on a Mac, joins the PC, and joins again whenever the connection drops. When the PC is no
-/// longer at its last address, looks for it on the network.
+/// Runs on every device but the hub, joins the hub, and joins again whenever the connection drops.
+/// When the hub is no longer at its last address, looks for it on the network.
 public final class LinkService {
     private final PairingService pairings;
     private final SessionService session;
     private final LogService log;
     private final StatusService status;
+    private final Hello hello;
     private Pairing pairing;
     private String lastProblem = "";
     private long searchedAt = System.nanoTime() - TransportConstants.SEARCH_INTERVAL * 1_000_000L;
 
-    public LinkService(Pairing pairing, PairingService pairings, SessionService session, LogService log, StatusService status) {
+    public LinkService(Pairing pairing, PairingService pairings, SessionService session, LogService log, StatusService status, Hello hello) {
         this.pairing = pairing;
         this.session = session;
         this.log = log;
         this.pairings = pairings;
         this.status = status;
+        this.hello = hello;
     }
 
     public void run() throws InterruptedException {
@@ -38,16 +42,20 @@ public final class LinkService {
             try (Socket socket = new Socket(route())) {
                 socket.connect(address(), TransportConstants.CONNECT_TIMEOUT);
                 try (ChannelService channel = ChannelService.open(socket, pairing.secret(), false)) {
+                    hello.write(channel.output());
                     boolean isCarrier = channel.input().readBoolean();
                     lastProblem = "";
                     status.set(StatusService.State.CONNECTED);
                     log.write("connected to " + pairing.host() + (isCarrier ? "" : " to send files, another Mac carries the rest"));
                     if (isCarrier) {
-                        session.carry(channel);
+                        session.carry(channel, hub());
                     } else {
-                        session.sendFiles(channel);
+                        session.sendFiles(channel, hub());
                     }
                 }
+            } catch (ChannelService.VersionException e) {
+                report(e);
+                status.set(StatusService.State.OUTDATED);
             } catch (IOException e) {
                 report(e);
                 search();
@@ -56,12 +64,18 @@ public final class LinkService {
         }
     }
 
-    /// Behind a proxy the PC is on another network, where a search cannot reach.
+    /// The hub as this device sees it. Only the hub cares who is an Apple device, so its own system is
+    /// left out, and both ends keep to the silence this device asked for.
+    private Hello hub() {
+        return new Hello(new byte[Hello.ID_BYTES], Platform.UNKNOWN, pairing.host(), hello.silence());
+    }
+
+    /// Behind a proxy the hub is on another network, where a search cannot reach.
     private void search() {
         long now = System.nanoTime();
         if (pairing.proxy() != null || now - searchedAt < TransportConstants.SEARCH_INTERVAL * 1_000_000L) {
             // A Mac barred from its network stays barred until a search gets out.
-            if (status.get() == StatusService.State.CONNECTED) status.set(StatusService.State.WAITING);
+            if (status.get() != StatusService.State.NO_NETWORK) status.set(StatusService.State.WAITING);
             return;
         }
         searchedAt = now;
@@ -71,7 +85,7 @@ public final class LinkService {
             if (found.isEmpty() || found.getFirst().address().equals(pairing.host())) return;
             pairing = pairing.withHost(found.getFirst().address());
             pairings.save(pairing);
-            log.write("found the PC at " + pairing.host());
+            log.write("found the hub at " + pairing.host());
         } catch (IOException e) {
             if (status.get() != StatusService.State.NO_NETWORK) log.write("cannot search the network: " + e.getMessage());
             status.set(StatusService.State.NO_NETWORK);

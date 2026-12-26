@@ -1,6 +1,7 @@
 package services.guides;
 
 import constants.transport.TransportConstants;
+import models.platforms.Platform;
 import services.pairings.PairingGuestService.Problem;
 import services.pairings.PairingHostService;
 import services.setups.SampleSetupService;
@@ -39,18 +40,22 @@ import java.util.stream.Stream;
 /// Fills docs/index.html with pictures of the real window and values from the code, and refuses a
 /// guide that names a button, a message or a download the program does not have.
 public final class GuideService {
-    private static final Situation PC = new Situation("The PC shows a code", true, true, State.WAITING, false, false, null);
-    private static final Situation MAC = new Situation("The Mac asks for the code", false, false, State.WAITING, false, false, null);
-    private static final List<Situation> SITUATIONS = Stream.concat(Stream.of(PC, MAC,
-            new Situation("The PC is connected", true, true, State.CONNECTED, false, false, null),
-            new Situation("The PC is starting", true, true, State.STARTING, false, false, null),
-            new Situation("The Mac is connected", false, true, State.CONNECTED, false, false, null),
-            new Situation("The Mac looks for the PC", false, true, State.WAITING, false, false, null),
-            new Situation("The Mac has no network access", false, true, State.NO_NETWORK, false, false, null),
-            new Situation("The Mac may not open a file", false, true, State.CONNECTED, true, false, null),
-            new Situation("A newer version is out", false, true, State.CONNECTED, false, true, null)),
+    private static final Situation OFFER = new Situation("A computer shows a code", Platform.WINDOWS, true, true, State.WAITING, false, false, null);
+    private static final Situation JOIN = new Situation("A computer asks for a code", Platform.MAC, false, false, State.WAITING, false, false, null);
+    private static final List<Situation> SITUATIONS = Stream.of(Stream.of(OFFER, JOIN,
+            new Situation("The clipboard is shared", Platform.WINDOWS, true, true, State.CONNECTED, false, false, null),
+            new Situation("Copyfruit is starting", Platform.WINDOWS, true, true, State.STARTING, false, false, null),
+            new Situation("A computer looks for the first one", Platform.LINUX, true, false, State.WAITING, false, false, null),
+            new Situation("The other device has another version", Platform.LINUX, true, false, State.OUTDATED, false, false, null),
+            new Situation("The Mac has no network access", Platform.MAC, true, false, State.NO_NETWORK, false, false, null),
+            new Situation("Another computer has no network access", Platform.LINUX, true, false, State.NO_NETWORK, false, false, null),
+            new Situation("The Mac may not open a file", Platform.MAC, true, false, State.CONNECTED, true, false, null),
+            new Situation("The Linux desktop keeps its clipboard closed", Platform.LINUX, true, true, State.NO_CLIPBOARD, false, false, null),
+            new Situation("A newer version is out", Platform.MAC, true, false, State.CONNECTED, false, true, null)),
             Stream.of(Problem.values()).map(problem ->
-                    new Situation("Connecting fails: " + problem, false, false, State.WAITING, false, false, problem))).toList();
+                    new Situation("Connecting fails: " + problem, Platform.MAC, false, false, State.WAITING, false, false, problem)),
+            Stream.of(new Situation("Connecting fails on Windows or Linux: " + Problem.NO_NETWORK, Platform.LINUX, true, true, State.WAITING, false, false, Problem.NO_NETWORK)))
+            .flatMap(situations -> situations).toList();
     private static final Pattern NAMED = Pattern.compile("<samp>([^<]+)</samp>");
     private static final Pattern DOWNLOAD = Pattern.compile("/releases/latest/download/([\\w.-]+)");
     private static final Pattern BLANK = Pattern.compile("\\{\\{([\\w-]+)}}");
@@ -76,13 +81,15 @@ public final class GuideService {
         Files.createDirectories(target);
         for (Situation situation : SITUATIONS) {
             JComponent window = open(situation);
-            if (situation == PC) values.put("pc-size", picture(window, target.resolve("pc.png")));
-            if (situation == MAC) values.put("mac-size", picture(window, target.resolve("mac.png")));
+            if (situation == OFFER) values.put("offer-size", picture(window, target.resolve("offer.png")));
+            if (situation == JOIN) values.put("join-size", picture(window, target.resolve("join.png")));
             shown.put(situation.name(), words(window));
         }
         values.put("version", UpdateService.current());
         values.put("macos", find("scripts/install.sh", "-ge (\\d+) \\]"));
         values.put("copy-limit", TransportConstants.MAX_FILE_BYTES / GIGABYTE + " GB");
+        values.put("port", Integer.toString(TransportConstants.DEFAULT_PORT));
+        values.put("pairing-port", Integer.toString(TransportConstants.PAIRING_PORT));
         values.put("code-tries", Integer.toString(PairingHostService.TRIES));
 
         String page = fill(read("docs/index.html"), values);
@@ -98,19 +105,25 @@ public final class GuideService {
         AtomicReference<JComponent> window = new AtomicReference<>();
         SetupView view = new SetupView(new SampleSetupService(situation));
         SwingUtilities.invokeAndWait(() -> window.set(view.draw()));
-        if (situation == PC) await(window.get(), words -> words.contains(PasscodeUtility.spaced(SampleSetupService.CODE)));
+        if (situation == OFFER) await(window.get(), words -> words.contains(PasscodeUtility.spaced(SampleSetupService.CODE)));
         if (situation.isOutdated()) await(window.get(), words -> words.contains("Update"));
         if (situation.problem() != null) {
+            press(window.get(), "Type a Code Instead");
             int before = words(window.get()).size();
             SwingUtilities.invokeAndWait(() -> {
                 pieces(window.get()).filter(piece -> piece instanceof JTextComponent field && field.isEditable())
                         .forEach(piece -> ((JTextComponent) piece).setText(SampleSetupService.CODE));
-                pieces(window.get()).filter(piece -> piece instanceof AbstractButton button && button.getText().equals("Connect"))
-                        .forEach(piece -> ((AbstractButton) piece).doClick());
             });
+            press(window.get(), "Connect");
             await(window.get(), words -> words.contains("Connect") && words.size() > before);
         }
         return window.get();
+    }
+
+    /// Does nothing when the window does not show that button.
+    private static void press(JComponent window, String label) throws Exception {
+        SwingUtilities.invokeAndWait(() -> pieces(window).filter(piece -> piece instanceof AbstractButton button && button.getText().equals(label))
+                .toList().forEach(piece -> ((AbstractButton) piece).doClick()));
     }
 
     private static void await(JComponent window, Predicate<List<String>> isReady) throws Exception {

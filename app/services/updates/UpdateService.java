@@ -1,5 +1,8 @@
 package services.updates;
 
+import models.platforms.Platform;
+import services.startup.LaunchService;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
@@ -11,6 +14,7 @@ import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.util.Arrays;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -39,9 +43,14 @@ public final class UpdateService {
     }
 
     /// Starts the installer, which closes this program and opens the new one.
-    public static void install(String version, boolean isWindows) throws IOException {
-        if (!isWindows) {
-            new ProcessBuilder("/usr/bin/nohup", "/bin/sh", "-c", "curl -fsSL " + DOWNLOADS + version + "/install.sh | sh")
+    public static void install(String version, Platform platform) throws IOException {
+        List<String> script = List.of("/bin/sh", "-c", "curl -fsSL " + DOWNLOADS + version + "/install.sh | sh");
+        if (platform == Platform.LINUX) {
+            LaunchService.start(script);
+            return;
+        }
+        if (platform == Platform.MAC) {
+            new ProcessBuilder("/usr/bin/nohup", script.get(0), script.get(1), script.get(2))
                     .redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
             return;
         }

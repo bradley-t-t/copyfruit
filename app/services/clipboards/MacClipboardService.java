@@ -13,7 +13,7 @@ import java.util.Set;
 import java.util.concurrent.locks.LockSupport;
 
 /// The macOS clipboard. What is written here is left open to Universal Clipboard on purpose: that
-/// is how a copy from the PC reaches the iPhone and the user's other Macs.
+/// is how a copy from another device reaches the iPhone and the user's other Macs.
 public final class MacClipboardService implements ClipboardService {
     private static final String TEXT = "public.utf8-plain-text";
     private static final String HTML = "public.html";

@@ -7,21 +7,22 @@ import java.nio.ByteBuffer;
 import java.security.SecureRandom;
 import java.util.Arrays;
 
-/// What a Mac needs to join a PC: where the PC listens, the secret both sides share, and the SOCKS
-/// proxy to go through, or null for none.
-public record Pairing(String host, int port, byte[] secret, InetSocketAddress proxy) {
+/// What links a group of devices: where its hub listens, the secret they all share, and the SOCKS
+/// proxy to go through, or null for none. The hub is the computer the others connect to.
+public record Pairing(String host, int port, byte[] secret, InetSocketAddress proxy, boolean isHub) {
     private static final String ALPHABET = "ABCDEFGHJKMNPQRSTVWXYZ0123456789";
     public static final int SECRET_BYTES = 16;
     private static final int CODE_BYTES = 4 + 2 + SECRET_BYTES;
 
+    /// Makes the pairing of a new hub.
     public static Pairing create(String host, int port) {
         byte[] secret = new byte[SECRET_BYTES];
         new SecureRandom().nextBytes(secret);
-        return new Pairing(host, port, secret, null);
+        return new Pairing(host, port, secret, null, true);
     }
 
     public Pairing withHost(String other) {
-        return new Pairing(other, port, secret, proxy);
+        return new Pairing(other, port, secret, proxy, isHub);
     }
 
     /// Takes the proxy as host:port.
@@ -29,18 +30,18 @@ public record Pairing(String host, int port, byte[] secret, InetSocketAddress pr
         int colon = address.lastIndexOf(':');
         if (colon < 1) throw new IllegalArgumentException("Give the proxy as host:port");
         return new Pairing(host, port, secret,
-                new InetSocketAddress(address.substring(0, colon), Integer.parseInt(address.substring(colon + 1))));
+                new InetSocketAddress(address.substring(0, colon), Integer.parseInt(address.substring(colon + 1))), isHub);
     }
 
-    /// The code a person types on the Mac. It holds the shared secret.
+    /// The code a person types on another computer. It holds the shared secret.
     public String code() {
         try {
             byte[] address = InetAddress.getByName(host).getAddress();
-            if (address.length != 4) throw new IllegalStateException("The PC needs an IPv4 address to make a code");
+            if (address.length != 4) throw new IllegalStateException("The hub needs an IPv4 address to make a code");
             byte[] packed = ByteBuffer.allocate(CODE_BYTES).put(address).putShort((short) port).put(secret).array();
             return encode(packed).replaceAll("(.{6})(?!$)", "$1-");
         } catch (UnknownHostException e) {
-            throw new IllegalStateException("Cannot find this PC's address", e);
+            throw new IllegalStateException("Cannot find the hub's address", e);
         }
     }
 
@@ -52,7 +53,7 @@ public record Pairing(String host, int port, byte[] secret, InetSocketAddress pr
         buffer.get(address);
         int port = Short.toUnsignedInt(buffer.getShort());
         String host = (address[0] & 255) + "." + (address[1] & 255) + "." + (address[2] & 255) + "." + (address[3] & 255);
-        return new Pairing(host, port, Arrays.copyOfRange(packed, 6, CODE_BYTES), null);
+        return new Pairing(host, port, Arrays.copyOfRange(packed, 6, CODE_BYTES), null, false);
     }
 
     private static String encode(byte[] bytes) {

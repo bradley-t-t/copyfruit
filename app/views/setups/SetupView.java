@@ -1,8 +1,10 @@
 package views.setups;
 
 import constants.setups.SetupConstants;
+import models.platforms.Platform;
 import services.pairings.PairingGuestService.PairingException;
 import services.setups.SetupService;
+import services.startup.LaunchService;
 import services.status.StatusService.State;
 import services.updates.UpdateService;
 import utils.pairings.PasscodeUtility;
@@ -34,10 +36,10 @@ import java.util.List;
 import java.util.Optional;
 import java.util.stream.IntStream;
 
-/// The setup window. It pairs the two computers, then says whether they are connected and what to
+/// The setup window. It pairs this computer with other devices, then says whether they are connected and what to
 /// do when they are not.
 public final class SetupView {
-    private enum Page { OFFER, JOIN, SEARCHING, BLOCKED, CONNECTED, FILES, STARTING }
+    private enum Page { OFFER, JOIN, SEARCHING, BLOCKED, CONNECTED, FILES, OUTDATED, UNSUPPORTED, STARTING }
 
     /// Work that can fail and takes too long for the thread that draws the window.
     private interface Work {
@@ -64,8 +66,8 @@ public final class SetupView {
     private String problem = "";
     private boolean isAddressShown;
     private boolean isBusy;
-    /// Set by a button that leads away from the page the connection would choose.
-    private boolean isPairingWanted;
+    /// Set by a button that leads away from the page the connection would choose, otherwise null.
+    private Page asked;
 
     public SetupView(SetupService setup) {
         this.setup = setup;
@@ -121,20 +123,24 @@ public final class SetupView {
     }
 
     private Page wanted() {
-        State state = setup.state();
         if (setup.areFilesRefused()) return Page.FILES;
+        State state = setup.state();
+        if (state == State.NO_CLIPBOARD) return Page.UNSUPPORTED;
+        if (asked != null) return asked;
         try {
-            if (!setup.isWindows() && !setup.isPaired()) return Page.JOIN;
+            // Windows and Linux start a group by themselves, and a Mac most often joins one.
+            if (!setup.isPaired()) return setup.platform() == Platform.MAC ? Page.JOIN : Page.STARTING;
+            return switch (state) {
+                case CONNECTED -> Page.CONNECTED;
+                case NO_NETWORK -> Page.BLOCKED;
+                case OUTDATED -> Page.OUTDATED;
+                case NO_CLIPBOARD -> Page.UNSUPPORTED;
+                case WAITING -> setup.isHub() ? Page.OFFER : Page.SEARCHING;
+                case STARTING -> Page.STARTING;
+            };
         } catch (IOException e) {
             return Page.JOIN;
         }
-        if (isPairingWanted) return setup.isWindows() ? Page.OFFER : Page.JOIN;
-        return switch (state) {
-            case CONNECTED -> Page.CONNECTED;
-            case NO_NETWORK -> Page.BLOCKED;
-            case WAITING -> setup.isWindows() ? Page.OFFER : Page.SEARCHING;
-            case STARTING -> Page.STARTING;
-        };
     }
 
     private void refresh() {
@@ -146,7 +152,7 @@ public final class SetupView {
         problem = "";
         if (page == Page.OFFER) {
             offered = "";
-            work(() -> setup.offerPairing(this::showCode, mac -> SwingUtilities.invokeLater(() -> isPairingWanted = false)));
+            work(() -> setup.offerPairing(this::showCode, device -> SwingUtilities.invokeLater(() -> asked = null)));
         }
         drawPage();
     }
@@ -163,21 +169,22 @@ public final class SetupView {
         switch (page) {
             case OFFER -> offer(builder);
             case JOIN -> join(builder);
-            case SEARCHING -> builder.title("Looking for your PC")
-                    .text("Check that the PC is on, signed in and on the same network as this Mac.")
-                    .buttons(button("Enter a New Code", false, () -> isPairingWanted = true));
-            case BLOCKED -> builder.title("No network access")
-                    .text("Check that this Mac is on your network. Then open Local Network in System Settings and turn on Copyfruit.")
-                    .buttons(button("Open System Settings", true, () -> browse(SetupConstants.NETWORK_SETTINGS)));
+            case SEARCHING -> builder.title("Looking for your devices")
+                    .text("Check that the computer this one was connected to is on, signed in and on the same network.")
+                    .buttons(button("Type a New Code", false, () -> asked = Page.JOIN));
+            case BLOCKED -> blocked(builder);
+            case OUTDATED -> builder.title("Update Copyfruit")
+                    .text("Your devices have different versions of Copyfruit. Open it on each one and update it.")
+                    .buttons(button("Type a New Code", false, () -> asked = Page.JOIN));
+            case UNSUPPORTED -> builder.title("This desktop is not supported")
+                    .text("It keeps its clipboard from programs in the background. GNOME, KDE Plasma, Sway and Hyprland work, and so does any desktop in an X11 session.");
             case FILES -> builder.title("Allow files from your iPhone")
                     .text("To paste files from your iPhone or another Mac, Copyfruit needs a permission called Full Disk Access. Turn on Copyfruit in System Settings, choose Done here, then copy the file again.")
                     .buttons(button("Open System Settings", true, () -> browse(SetupConstants.FILE_SETTINGS)),
                             button("Done", false, () -> work(setup::retryFiles)));
             case CONNECTED -> builder.title("Your clipboard is shared")
                     .text("Copy text, an image or a file on one device, then paste it on another. You can close this window.")
-                    .buttons(setup.isWindows()
-                            ? button("Connect Another Mac", false, () -> isPairingWanted = true)
-                            : button("Connect Another PC", false, () -> isPairingWanted = true));
+                    .buttons(button("Connect Another Device", false, () -> asked = Page.OFFER));
             case STARTING -> builder.title("Starting Copyfruit").text("This takes a few seconds.");
         }
         if (!problem.isEmpty()) builder.problem(problem);
@@ -192,32 +199,51 @@ public final class SetupView {
         if (page == Page.JOIN && !isBusy) (isAddressShown && address.getText().isBlank() ? address : code).requestFocusInWindow();
     }
 
+    private void blocked(PageBuilder builder) {
+        builder.title("No network access");
+        if (setup.platform() == Platform.MAC) {
+            builder.text("Check that this Mac is on your network. Then open Local Network in System Settings and turn on Copyfruit.")
+                    .buttons(button("Open System Settings", true, () -> browse(SetupConstants.NETWORK_SETTINGS)));
+        } else {
+            builder.text("Check that this computer is on your network.");
+        }
+    }
+
     private void offer(PageBuilder builder) {
-        builder.title("Connect your Mac")
-                .text("Open Copyfruit on the Mac and type this code.")
+        builder.title("Connect a device")
+                .text("Open Copyfruit on the other device and type this code.")
                 .code(offered.isEmpty() ? " " : offered);
         try {
-            builder.note("If the Mac asks for this PC's address, it is " + setup.address() + ".");
+            builder.note("If it asks for this computer's address, it is " + setup.address() + ".");
         } catch (IOException e) {
-            builder.problem("This PC is not on a network.");
+            builder.problem("This computer is not on a network.");
         }
-        JButton[] buttons = setup.state() == State.CONNECTED
-                ? new JButton[]{button("Get Copyfruit for Mac", false, () -> browse(SetupConstants.GUIDE)), button("Back", false, () -> isPairingWanted = false)}
-                : new JButton[]{button("Get Copyfruit for Mac", false, () -> browse(SetupConstants.GUIDE))};
-        builder.buttons(buttons);
+        builder.buttons(setup.state() == State.CONNECTED
+                        ? button("Back", false, () -> asked = null)
+                        : button("Get Copyfruit", false, () -> browse(SetupConstants.GUIDE)),
+                button("Type a Code Instead", false, () -> asked = Page.JOIN));
     }
 
     private void join(PageBuilder builder) {
-        builder.title("Connect your PC")
-                .text("Open Copyfruit on the PC and type the code it shows.")
+        builder.title("Connect this computer")
+                .text("Open Copyfruit on the other device and type the code it shows.")
                 .field(code, "Code", 22f);
-        if (isAddressShown) builder.field(address, "PC Address", 15f);
-        JButton connect = button(isBusy ? "Connecting..." : "Connect", true, this::join);
+        if (isAddressShown) builder.field(address, "Address", 15f);
         code.setEditable(!isBusy);
         address.setEditable(!isBusy);
-        builder.buttons(isPairingWanted
-                ? new JButton[]{connect, button("Back", false, () -> isPairingWanted = false)}
-                : new JButton[]{connect, button("Get Copyfruit for Windows", false, () -> browse(SetupConstants.GUIDE))});
+        builder.buttons(button(isBusy ? "Connecting..." : "Connect", true, this::join),
+                button("Show a Code Instead", false, this::host));
+    }
+
+    private void host() {
+        if (isBusy) return;
+        work(() -> {
+            setup.becomeHost();
+            SwingUtilities.invokeLater(() -> {
+                asked = setup.state() == State.CONNECTED ? Page.OFFER : null;
+                refresh();
+            });
+        });
     }
 
     private void join() {
@@ -245,7 +271,7 @@ public final class SetupView {
             SwingUtilities.invokeLater(() -> {
                 isBusy = false;
                 if (result.isEmpty()) {
-                    isPairingWanted = false;
+                    asked = null;
                     code.setText("");
                 }
                 refresh();
@@ -257,22 +283,24 @@ public final class SetupView {
 
     private String explain(PairingException e) {
         return switch (e.problem()) {
-            case WRONG_CODE -> "That code does not match. Type the one the PC shows now.";
-            case NO_PC -> {
+            case WRONG_CODE -> "That code does not match. Type the one the other device shows now.";
+            case NO_DEVICE -> {
                 isAddressShown = true;
-                yield "No PC answered. Open Copyfruit on the PC and check that both are on the same network, or type the address the PC shows.";
+                yield "No device answered. Open Copyfruit on the other device and check that both are on the same network, or type the address it shows.";
             }
             case UNREACHABLE -> {
                 isAddressShown = true;
-                yield "The PC did not answer. Check the address, and that Copyfruit is open on the PC.";
+                yield "The other device did not answer. Check the address, and that Copyfruit is open there and shows a code.";
             }
-            case NO_NETWORK -> "Copyfruit cannot reach your network. If macOS asks, choose Allow. Otherwise turn on Copyfruit in System Settings > Privacy & Security > Local Network, then try again.";
+            case OUTDATED -> "The other device has a different version of Copyfruit. Update both, then try again.";
+            case NO_NETWORK -> setup.platform() != Platform.MAC ? "Copyfruit cannot reach your network. Check that this computer is on it, then try again."
+                    : "Copyfruit cannot reach your network. If macOS asks, choose Allow. Otherwise turn on Copyfruit in System Settings > Privacy & Security > Local Network, then try again.";
         };
     }
 
     private void showStatus(Page page) {
         boolean isConnected = page == Page.CONNECTED || setup.state() == State.CONNECTED;
-        boolean isBad = page == Page.BLOCKED || page == Page.FILES;
+        boolean isBad = page == Page.BLOCKED || page == Page.FILES || page == Page.OUTDATED || page == Page.UNSUPPORTED;
         status.setText(page == Page.FILES ? "Needs a permission" : isConnected ? "Connected" : "Not connected");
         status.setForeground(isBad ? SetupConstants.BAD : isConnected ? SetupConstants.GOOD : SetupConstants.QUIET);
     }
@@ -295,7 +323,7 @@ public final class SetupView {
         links.setOpaque(false);
         newer.ifPresent(found -> links.add(link("Update", () -> {
             version.setText("Updating to " + found + "...");
-            work(() -> UpdateService.install(found, setup.isWindows()));
+            work(() -> UpdateService.install(found, setup.platform()));
         })));
         links.add(link("Setup Guide", () -> browse(SetupConstants.GUIDE)));
         footer.add(version, BorderLayout.WEST);
@@ -324,8 +352,11 @@ public final class SetupView {
 
     private void browse(String target) {
         work(() -> {
-            if (setup.isWindows()) Desktop.getDesktop().browse(URI.create(target));
-            else new ProcessBuilder("/usr/bin/open", target).start();
+            switch (setup.platform()) {
+                case WINDOWS -> Desktop.getDesktop().browse(URI.create(target));
+                case MAC -> new ProcessBuilder("/usr/bin/open", target).start();
+                default -> LaunchService.start(List.of("xdg-open", target));
+            }
         });
     }
 

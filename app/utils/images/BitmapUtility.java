@@ -5,7 +5,6 @@ import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -30,11 +29,7 @@ public final class BitmapUtility {
         ByteBuffer file = ByteBuffer.allocate(FILE_HEADER + bitmap.length).order(ByteOrder.LITTLE_ENDIAN);
         file.put((byte) 'B').put((byte) 'M').putInt(file.capacity()).putInt(0)
                 .putInt(FILE_HEADER + header + masks + colors * 4).put(bitmap);
-        BufferedImage image = ImageIO.read(new ByteArrayInputStream(file.array()));
-        if (image == null) return null;
-        ByteArrayOutputStream png = new ByteArrayOutputStream();
-        ImageIO.write(image, "png", png);
-        return png.toByteArray();
+        return PictureUtility.toPNG(file.array());
     }
 
     /// Flattens onto white, because the plain bitmap form has no transparency.
