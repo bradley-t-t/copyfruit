@@ -10,6 +10,7 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /// Holds copied files on the receiving computer until newer ones replace them.
@@ -32,7 +33,7 @@ public final class ReceivedFileService {
         synchronized (busy) {
             try (Stream<Path> found = Files.list(folder)) {
                 older = found.filter(path -> !busy.contains(path))
-                        .sorted(Comparator.comparing(Path::getFileName).reversed()).skip(KEPT - 1L).toList();
+                        .sorted(Comparator.comparing(Path::getFileName).reversed()).skip(KEPT - 1L).collect(Collectors.toList());
             }
             // Names sort by age because the clock has a fixed number of digits.
             copy = Files.createTempDirectory(folder, System.currentTimeMillis() + "-");
@@ -56,7 +57,7 @@ public final class ReceivedFileService {
     /// Protects the received folders these files sit in while they are sent. Call finish with each.
     public List<Path> hold(List<Path> files) {
         List<Path> copies = files.stream().filter(file -> file.startsWith(folder) && !file.equals(folder))
-                .map(file -> folder.resolve(folder.relativize(file).getName(0))).distinct().toList();
+                .map(file -> folder.resolve(folder.relativize(file).getName(0))).distinct().collect(Collectors.toList());
         synchronized (busy) {
             busy.addAll(copies);
         }

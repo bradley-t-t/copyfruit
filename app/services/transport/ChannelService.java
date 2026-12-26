@@ -33,6 +33,8 @@ import java.util.Arrays;
 public final class ChannelService implements AutoCloseable {
     private static final byte[] MAGIC = "COPYFRUIT3".getBytes(StandardCharsets.US_ASCII);
     private static final int FAMILY_BYTES = MAGIC.length - 1;
+    /// The name both Java and Android 13 know X25519 by.
+    private static final String KEY_KIND = "XDH";
     private static final String KEY_HASH = "HmacSHA256";
     private static final int PUBLIC_KEY_BYTES = 44;
     private static final int RECORD_BYTES = 64 * 1024;
@@ -48,7 +50,7 @@ public final class ChannelService implements AutoCloseable {
         DataInputStream rawInput = new DataInputStream(new BufferedInputStream(socket.getInputStream(), RECORD_BYTES));
         DataOutputStream rawOutput = new DataOutputStream(new BufferedOutputStream(socket.getOutputStream(), RECORD_BYTES));
 
-        KeyPair own = KeyPairGenerator.getInstance("X25519").generateKeyPair();
+        KeyPair own = KeyPairGenerator.getInstance(KEY_KIND).generateKeyPair();
         byte[] ownKey = own.getPublic().getEncoded();
         rawOutput.write(MAGIC);
         rawOutput.write(ownKey);
@@ -59,8 +61,8 @@ public final class ChannelService implements AutoCloseable {
             throw isFamily ? new VersionException() : new IOException("Not a Copyfruit device");
         }
         byte[] otherKey = rawInput.readNBytes(PUBLIC_KEY_BYTES);
-        PublicKey other = KeyFactory.getInstance("X25519").generatePublic(new X509EncodedKeySpec(otherKey));
-        KeyAgreement agreement = KeyAgreement.getInstance("X25519");
+        PublicKey other = KeyFactory.getInstance(KEY_KIND).generatePublic(new X509EncodedKeySpec(otherKey));
+        KeyAgreement agreement = KeyAgreement.getInstance(KEY_KIND);
         agreement.init(own.getPrivate());
         agreement.doPhase(other, true);
         byte[] shared = agreement.generateSecret();

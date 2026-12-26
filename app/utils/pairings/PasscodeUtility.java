@@ -9,6 +9,7 @@ import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.Arrays;
+import java.util.Locale;
 
 /// Turns a short code typed on both computers into a strong secret, following CPace. Each run lets
 /// the other end test one guess and gives a listener nothing to try codes against later, so eight
@@ -35,7 +36,7 @@ public final class PasscodeUtility {
     }
 
     public static String create() {
-        return "%08d".formatted(RANDOM.nextInt(100_000_000));
+        return String.format(Locale.ROOT, "%08d", RANDOM.nextInt(100_000_000));
     }
 
     /// The code in two halves, which are easier to read across a room.
@@ -105,7 +106,7 @@ public final class PasscodeUtility {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
             digest.update(("Copyfruit pairing " + use).getBytes(StandardCharsets.US_ASCII));
             for (byte[] part : parts) {
-                digest.update(ByteBuffer.allocate(4).putInt(part.length).flip());
+                digest.update(ByteBuffer.allocate(4).putInt(part.length).array());
                 digest.update(part);
             }
             return digest.digest();

@@ -1,6 +1,7 @@
 package services.status;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -22,7 +23,7 @@ public final class StatusService {
     public synchronized void set(State state) {
         Path next = file.resolveSibling("status.new");
         try {
-            Files.writeString(next, state.name());
+            Files.write(next, state.name().getBytes(StandardCharsets.UTF_8));
             Files.move(next, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
         } catch (IOException e) {
             // The window shows an older state for a moment. Carrying copies matters more.
@@ -31,7 +32,7 @@ public final class StatusService {
 
     public State get() {
         try {
-            return State.valueOf(Files.readString(file).strip());
+            return State.valueOf(new String(Files.readAllBytes(file), StandardCharsets.UTF_8).strip());
         } catch (IOException | IllegalArgumentException e) {
             return State.STARTING;
         }

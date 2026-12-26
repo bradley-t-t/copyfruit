@@ -57,6 +57,7 @@ public final class GuideService {
             Stream.of(new Situation("Connecting fails on Windows or Linux: " + Problem.NO_NETWORK, Platform.LINUX, true, true, State.WAITING, false, false, Problem.NO_NETWORK)))
             .flatMap(situations -> situations).toList();
     private static final Pattern NAMED = Pattern.compile("<samp>([^<]+)</samp>");
+    private static final Pattern PHONE_WORDS = Pattern.compile("<string name=[^>]*>([^<]+)</string>");
     private static final Pattern DOWNLOAD = Pattern.compile("/releases/latest/download/([\\w.-]+)");
     private static final Pattern BLANK = Pattern.compile("\\{\\{([\\w-]+)}}");
     private static final int SCALE = 2;
@@ -85,8 +86,11 @@ public final class GuideService {
             if (situation == JOIN) values.put("join-size", picture(window, target.resolve("join.png")));
             shown.put(situation.name(), words(window));
         }
+        shown.put("The phone app", phoneWords());
         values.put("version", UpdateService.current());
         values.put("macos", find("scripts/install.sh", "-ge (\\d+) \\]"));
+        // Android 13 is number 33 to a program, and each version after it has the next number.
+        values.put("android", Integer.toString(Integer.parseInt(find("android/build.gradle.kts", "minSdk = (\\d+)")) - 20));
         values.put("copy-limit", TransportConstants.MAX_FILE_BYTES / GIGABYTE + " GB");
         values.put("port", Integer.toString(TransportConstants.DEFAULT_PORT));
         values.put("pairing-port", Integer.toString(TransportConstants.PAIRING_PORT));
@@ -142,7 +146,8 @@ public final class GuideService {
             Graphics2D pen = drawn.createGraphics();
             pen.scale(SCALE, SCALE);
             pen.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-            pen.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
+            // A Mac measures a label without this, so drawing with it cuts the label short.
+            if (Platform.current() != Platform.MAC) pen.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
             window.printAll(pen);
             pen.dispose();
             image.set(drawn);
@@ -164,6 +169,11 @@ public final class GuideService {
             if (text != null && !text.isBlank()) words.add(text);
         }));
         return words;
+    }
+
+    private List<String> phoneWords() throws IOException {
+        return PHONE_WORDS.matcher(read("android/res/values/strings.xml")).results()
+                .map(word -> word.group(1).replace("\\'", "'").replace("%1$s", "VERSION").replace("&amp;", "&")).toList();
     }
 
     private static Stream<Component> pieces(Component piece) {
@@ -198,6 +208,7 @@ public final class GuideService {
     private void checkRecord(Map<String, List<String>> shown, Map<String, String> values) throws IOException, GuideException {
         StringBuilder record = new StringBuilder("What the guide has to agree with. ./gradlew guide writes this file.\n\nLimits\n");
         record.append("  macOS ").append(values.get("macos")).append(" or later\n");
+        record.append("  Android ").append(values.get("android")).append(" or later\n");
         record.append("  Windows ").append(find("scripts/windows-setup.iss", "MinVersion=([\\d.]+)")).append(" or later\n");
         record.append("  ").append(values.get("copy-limit")).append(" in a copy\n");
         record.append("  ").append(values.get("code-tries")).append(" tries for a code\n");

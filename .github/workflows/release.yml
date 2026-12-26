@@ -132,8 +132,44 @@ jobs:
           path: build/app/${{ env.ARCHIVE }}
           if-no-files-found: error
 
+  android:
+    needs: version
+    if: needs.version.outputs.is-new == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: 21
+      # Android updates an app only with one that has the same signature. A pull request from a fork
+      # has no secrets and is signed for that build alone.
+      - name: Load the Android signature
+        env:
+          CERTIFICATE: ${{ secrets.ANDROID_CERTIFICATE }}
+          PASSWORD: ${{ secrets.ANDROID_CERTIFICATE_PASSWORD }}
+        run: |
+          if [ -z "$CERTIFICATE" ]; then
+            [ "$GITHUB_REF" != refs/heads/main ]
+            exit
+          fi
+          base64 --decode <<<"$CERTIFICATE" > "$RUNNER_TEMP/copyfruit.p12"
+          echo "ANDROID_KEYSTORE=$RUNNER_TEMP/copyfruit.p12" >> "$GITHUB_ENV"
+          echo "ANDROID_KEYSTORE_PASSWORD=$PASSWORD" >> "$GITHUB_ENV"
+      - run: ./gradlew -p android assembleRelease lintRelease
+      - name: Check the app
+        run: |
+          mv android/build/outputs/apk/release/*.apk Copyfruit-android.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs Copyfruit-android.apk
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Copyfruit-android.apk
+          path: Copyfruit-android.apk
+          if-no-files-found: error
+
   release:
-    needs: [version, build]
+    needs: [version, build, android]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
@@ -156,6 +192,8 @@ jobs:
           ```
           curl -fsSL https://github.com/bradley-t-t/copyfruit/releases/latest/download/install.sh | sh
           ```
+
+          **Android phone:** open `Copyfruit-android.apk` on the phone.
 
           The [setup guide](https://bradley-t-t.github.io/copyfruit/) has every step, what each device needs and help when something is wrong.
           NOTES

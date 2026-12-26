@@ -1,5 +1,7 @@
 package models.clips;
 
+import utils.encodings.HexUtility;
+
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
@@ -7,7 +9,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.util.HexFormat;
 import java.util.List;
 
 /// One copy carried between devices, in every form the source offered. Text uses plain line
@@ -43,7 +44,7 @@ public record Clip(String text, String html, byte[] rtf, byte[] png, List<Path> 
                 add(digest, file.toString().getBytes(StandardCharsets.UTF_8));
                 add(digest, stamp(file).getBytes(StandardCharsets.UTF_8));
             }
-            return HexFormat.of().formatHex(digest.digest());
+            return HexUtility.write(digest.digest());
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);
         }
@@ -57,11 +58,11 @@ public record Clip(String text, String html, byte[] rtf, byte[] png, List<Path> 
         if (rtf != null) forms.append(" rtf:").append(rtf.length);
         if (png != null) forms.append(" image:").append(png.length);
         if (!files.isEmpty()) forms.append(" files:").append(files.size());
-        return forms.isEmpty() ? "empty" : forms.substring(1);
+        return forms.length() == 0 ? "empty" : forms.substring(1);
     }
 
     private static void add(MessageDigest digest, byte[] part) {
-        digest.update(ByteBuffer.allocate(4).putInt(part == null ? -1 : part.length).flip());
+        digest.update(ByteBuffer.allocate(4).putInt(part == null ? -1 : part.length).array());
         if (part != null) digest.update(part);
     }
 

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Set up Copyfruit</title>
-<meta name="description" content="Set up Copyfruit on Windows, Mac and Linux, so a copy made on one computer or an iPhone can be pasted on any of the others.">
+<meta name="description" content="Set up Copyfruit on Windows, Mac, Linux and Android, so a copy made on one device or an iPhone can be pasted on any of the others.">
 <link rel="canonical" href="https://bradley-t-t.github.io/copyfruit/">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <style>
@@ -44,21 +44,21 @@ section > p, section > ul, details > p { max-width: 68ch; }
 details > :last-child { margin-bottom: 18px; }
 footer { padding: 28px 0 56px; border-top: 1px solid var(--line); color: var(--quiet); font-size: 15px; }
 @media (max-width: 840px) { .step { grid-template-columns: 1fr; gap: 22px; } .step img { max-width: 440px; } }
-@media (max-width: 680px) { code { font-size: 12px; } header { padding-top: 32px; } }
+@media (max-width: 680px) { code { font-size: 12px; } .line { padding-inline: 12px; } header { padding-top: 32px; } }
 </style>
 </head>
 <body>
 <header>
   <div class="brand"><img src="icon.svg" alt="">Copyfruit</div>
   <h1>Set up your shared clipboard</h1>
-  <p>Copy on one device and paste on another: Windows, Mac, Linux and iPhone. Install Copyfruit on each computer, then connect them with a code.</p>
+  <p>Copy on one device and paste on another: Windows, Mac, Linux, Android and iPhone. Install Copyfruit on each computer and Android phone, then connect them with a code.</p>
 </header>
 <main>
   <section>
     <h2>Before you start</h2>
     <ul>
-      <li>Two or more computers on the same home or office network. Any mix works: Windows 10 or 11, macOS {{macos}} or later, and Linux.</li>
-      <li>One of them stays on. The others connect to it, so start with that one.</li>
+      <li>A computer, and at least one more computer or Android phone on the same home or office network. Any mix works: Windows 10 or 11, macOS {{macos}} or later, Linux, and Android {{android}} or later.</li>
+      <li>One computer stays on. The others connect to it, so start with that one.</li>
       <li>On Linux: GNOME, KDE Plasma, Sway or Hyprland, or any desktop in an X11 session.</li>
       <li>For an iPhone: one of the computers is a Mac that uses the same Apple Account, with Wi-Fi, Bluetooth and <a href="https://support.apple.com/en-us/102430">Handoff</a> on. If you can already copy on one and paste on the other, this part is ready.</li>
     </ul>
@@ -91,6 +91,22 @@ footer { padding: 28px 0 56px; border-top: 1px solid var(--line); color: var(--q
     </div>
     <img src="join.png" {{join-size}} alt="The Copyfruit window asking for the code">
   </section>
+  <section id="android">
+    <h2>Add an Android phone</h2>
+    <p>Open this page on the phone, download Copyfruit and open the file. Android asks once whether your browser may install apps. Allow it, go back and choose Install.</p>
+    <a class="button" href="https://github.com/bradley-t-t/copyfruit/releases/latest/download/Copyfruit-android.apk">Download for Android</a>
+    <p class="note">If Google Play Protect says it does not know the app, choose More details, then Install anyway.</p>
+    <p>Show a code on a computer, as in step 2. On one that is already connected, choose <samp>Connect Another Device</samp>. Then type the code on the phone and tap <samp>Connect</samp>. Allow notifications when Android asks, because the Copyfruit notification has a <samp>Send Clipboard</samp> button.</p>
+    <h3>Paste on the phone</h3>
+    <p>Copies from your other devices arrive by themselves. Paste as usual.</p>
+    <h3>Send from the phone</h3>
+    <p>Android does not let an app see what you copy, so sending takes a tap.</p>
+    <ul>
+      <li>Text: select it and tap <samp>Copy to Devices</samp> beside Copy or behind the three dots.</li>
+      <li>Photos and files: tap Share, then Copyfruit.</li>
+      <li>Anything you already copied: swipe down from the top and tap <samp>Send Clipboard</samp>. In the app, <samp>Add to Quick Settings</samp> puts that button beside Wi-Fi and Bluetooth.</li>
+    </ul>
+  </section>
   <section>
     <h2>Files from an iPhone</h2>
     <p>Text and images need nothing more. The first time you copy a file on an iPhone, Copyfruit opens on the Mac and asks for Full Disk Access, because macOS keeps those files closed to other apps. Choose <samp>Open System Settings</samp>, turn on Copyfruit, then choose <samp>Done</samp> and copy the file again.</p>
@@ -105,12 +121,15 @@ footer { padding: 28px 0 56px; border-top: 1px solid var(--line); color: var(--q
     <details><summary>The versions are different</summary><p>Computers with different versions of Copyfruit may not connect. Update each one.</p></details>
     <details><summary>The Mac shares copies, but the iPhone does not</summary><p>Copy on the iPhone and paste on the Mac. If that fails, turn Bluetooth, Wi-Fi and Handoff off and on again on both. Copyfruit relies on Apple's own clipboard sharing for the iPhone.</p></details>
     <details><summary>Copyfruit does not start when I sign in to Linux</summary><p>Some desktops, such as Sway, Hyprland and i3, start only what their own settings name. Add <code>~/.local/bin/copyfruit run</code> there.</p></details>
+    <details><summary>The phone does not connect</summary><p>Use the same Wi-Fi as the first computer, not mobile data. If it stops while the phone is locked, open Settings, then Apps, Copyfruit and Battery, and choose Unrestricted.</p></details>
     <details><summary>A copy did not arrive</summary><p>A copy can hold up to {{copy-limit}} of files. Copies a password manager marks as private are never sent.</p></details>
   </section>
   <section>
     <h2>Update or remove</h2>
     <h3>Update</h3>
-    <p>Open Copyfruit. When a new version is out, choose <samp>Update</samp> at the bottom of the window. Do this on every computer.</p>
+    <p>Open Copyfruit. When a new version is out, choose <samp>Update</samp> at the bottom of the window. Do this on every computer. On an Android phone, <samp>Update</samp> downloads the new version. Open the file to install it.</p>
+    <h3>Remove from Android</h3>
+    <p>Uninstall Copyfruit like any other app.</p>
     <h3>Remove from Windows</h3>
     <p>Uninstall Copyfruit in Settings, under Apps.</p>
     <h3>Remove from a Mac</h3>
