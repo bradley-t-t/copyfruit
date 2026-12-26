@@ -2,6 +2,7 @@ What the guide has to agree with. ./gradlew guide writes this file.
 
 Limits
   macOS 14 or later
+  Android 13 or later
   Windows 10.0 or later
   1 GB in a copy
   5 tries for a code
@@ -182,3 +183,49 @@ Connecting fails on Windows or Linux: NO_NETWORK
   Copyfruit cannot reach your network. Check that this computer is on it, then try again.
   Version VERSION
   Setup Guide
+
+The phone app
+  Copyfruit
+  Copy to Devices
+  Send Clipboard
+  Connection
+  Connected
+  Not connected
+  Connect this phone
+  Open Copyfruit on your computer and type the code it shows.
+  Code
+  Computer address
+  Connect
+  Connecting…
+  Back
+  The code has eight digits.
+  That code does not match. Type the one the computer shows now.
+  No computer answered. Open Copyfruit on your computer and check that both are on the same network, or type the address it shows.
+  The computer did not answer. Check the address, and that Copyfruit is open on it.
+  This phone is not on a network. Connect to the same Wi-Fi as your computer, then try again.
+  The connection could not be saved. Check that this phone has free space, then try again.
+  Looking for your computer
+  Check that the computer is on, signed in and on the same network as this phone.
+  Update Copyfruit
+  The computer has another version of Copyfruit. Install the newest version on both.
+  Your clipboard is shared
+  Copy on another device, then paste here.
+  Send from this phone
+  Text
+  Select it, then tap Copy to Devices beside Copy or behind the three dots.
+  Photos and files
+  Tap Share, then Copyfruit.
+  Something you already copied
+  Swipe down from the top and tap Send Clipboard.
+  Add to Quick Settings
+  Enter a New Code
+  Version VERSION
+  Version VERSION is out
+  Update
+  Setup Guide
+  Sending to your devices
+  Not connected. This goes out if your computer answers within two minutes.
+  There is nothing to send
+  This copy is marked private, so it stays on this phone
+  Your devices already have this copy
+  This could not be sent. It may be over 1 GB, or its app does not share it.

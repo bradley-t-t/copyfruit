@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="name" translatable="false">Copyfruit</string>
+    <string name="copy_to_devices">Copy to Devices</string>
+    <string name="send_clipboard">Send Clipboard</string>
+    <string name="channel">Connection</string>
+    <string name="connected">Connected</string>
+    <string name="not_connected">Not connected</string>
+
+    <string name="join_title">Connect this phone</string>
+    <string name="join_text">Open Copyfruit on your computer and type the code it shows.</string>
+    <string name="code">Code</string>
+    <string name="address">Computer address</string>
+    <string name="connect">Connect</string>
+    <string name="connecting">Connecting…</string>
+    <string name="back">Back</string>
+    <string name="short_code">The code has eight digits.</string>
+    <string name="wrong_code">That code does not match. Type the one the computer shows now.</string>
+    <string name="no_computer">No computer answered. Open Copyfruit on your computer and check that both are on the same network, or type the address it shows.</string>
+    <string name="unreachable">The computer did not answer. Check the address, and that Copyfruit is open on it.</string>
+    <string name="no_network">This phone is not on a network. Connect to the same Wi-Fi as your computer, then try again.</string>
+    <string name="not_saved">The connection could not be saved. Check that this phone has free space, then try again.</string>
+
+    <string name="search_title">Looking for your computer</string>
+    <string name="search_text">Check that the computer is on, signed in and on the same network as this phone.</string>
+    <string name="outdated_title">Update Copyfruit</string>
+    <string name="outdated_text">The computer has another version of Copyfruit. Install the newest version on both.</string>
+    <string name="shared_title">Your clipboard is shared</string>
+    <string name="shared_text">Copy on another device, then paste here.</string>
+    <string name="send_title">Send from this phone</string>
+    <string name="send_text_title">Text</string>
+    <string name="send_text">Select it, then tap Copy to Devices beside Copy or behind the three dots.</string>
+    <string name="send_files_title">Photos and files</string>
+    <string name="send_files">Tap Share, then Copyfruit.</string>
+    <string name="send_other_title">Something you already copied</string>
+    <string name="send_other">Swipe down from the top and tap Send Clipboard.</string>
+    <string name="add_tile">Add to Quick Settings</string>
+    <string name="pair_again">Enter a New Code</string>
+
+    <string name="version">Version %1$s</string>
+    <string name="newer_version">Version %1$s is out</string>
+    <string name="update">Update</string>
+    <string name="guide">Setup Guide</string>
+
+    <string name="sending">Sending to your devices</string>
+    <string name="sending_later">Not connected. This goes out if your computer answers within two minutes.</string>
+    <string name="nothing_copied">There is nothing to send</string>
+    <string name="private_copy">This copy is marked private, so it stays on this phone</string>
+    <string name="already_there">Your devices already have this copy</string>
+    <string name="not_sent">This could not be sent. It may be over 1 GB, or its app does not share it.</string>
+</resources>

@@ -2,11 +2,11 @@ package models.pairings;
 
 import constants.transport.TransportConstants;
 import models.platforms.Platform;
+import utils.encodings.HexUtility;
 
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
-import java.util.HexFormat;
 
 /// What a device tells the hub when it joins. The id stays the same for as long as Copyfruit is
 /// installed. The silence limit is how many milliseconds either end waits to hear something before
@@ -33,6 +33,6 @@ public record Hello(byte[] id, Platform platform, String name, int silence) {
     }
 
     public String key() {
-        return HexFormat.of().formatHex(id);
+        return HexUtility.write(id);
     }
 }

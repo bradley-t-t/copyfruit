@@ -17,6 +17,7 @@ import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -108,7 +109,7 @@ public final class DiscoveryService {
 
     private static List<InetAddress> networks() throws IOException {
         List<InetAddress> networks = new ArrayList<>();
-        for (NetworkInterface adapter : NetworkInterface.networkInterfaces().toList()) {
+        for (NetworkInterface adapter : Collections.list(NetworkInterface.getNetworkInterfaces())) {
             if (!adapter.isUp() || adapter.isLoopback()) continue;
             for (InterfaceAddress address : adapter.getInterfaceAddresses()) {
                 if (address.getBroadcast() != null) networks.add(address.getBroadcast());

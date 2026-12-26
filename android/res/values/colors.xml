@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="paper">#FFFFFF</color>
+    <color name="line">#D9D4CD</color>
+    <color name="ink">#231F1C</color>
+    <color name="quiet">#6A625A</color>
+    <color name="action">#B9520B</color>
+    <color name="on_action">#FFFFFF</color>
+    <color name="good">#1F7F49</color>
+    <color name="bad">#C2313C</color>
+    <color name="ripple">#33000000</color>
+    <color name="launcher_ground">#FFFFFF</color>
+    <color name="logo_red">#EE4B55</color>
+    <color name="logo_orange">#E0701A</color>
+    <color name="logo_green">#2A9D5C</color>
+</resources>

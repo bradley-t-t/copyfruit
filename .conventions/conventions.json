@@ -1,5 +1,5 @@
 {
-  "src": ["app", "guide"],
+  "src": ["app", "guide", "android/app"],
   "entry": ["app/Copyfruit.java", "guide/Guide.java"],
   "acronyms": ["PC", "AWDL", "BLE", "IDS", "MDNS", "TLS"],
   "names": ["Trenton", "Taylor", "Bradley"],

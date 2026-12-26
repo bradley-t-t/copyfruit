@@ -4,6 +4,7 @@ import constants.transport.TransportConstants;
 import models.pairings.Hello;
 import models.pairings.Pairing;
 import models.platforms.Platform;
+import utils.encodings.HexUtility;
 
 import java.io.IOException;
 import java.io.Reader;
@@ -11,11 +12,11 @@ import java.io.StringWriter;
 import java.net.DatagramSocket;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.security.SecureRandom;
-import java.util.HexFormat;
 import java.util.Optional;
 import java.util.Properties;
 
@@ -37,7 +38,7 @@ public final class PairingService {
         }
         // A file that does not say comes from a Windows PC paired with a Mac, where the PC is the hub.
         Pairing pairing = new Pairing(saved.getProperty("host"), Integer.parseInt(saved.getProperty("port")),
-                HexFormat.of().parseHex(saved.getProperty("secret")), null,
+                HexUtility.read(saved.getProperty("secret")), null,
                 Boolean.parseBoolean(saved.getProperty("hub", Boolean.toString(Platform.current() == Platform.WINDOWS))));
         String proxy = saved.getProperty("proxy");
         return Optional.of(proxy == null ? pairing : pairing.withProxy(proxy));
@@ -64,9 +65,9 @@ public final class PairingService {
         if (!Files.exists(device)) {
             byte[] made = new byte[Hello.ID_BYTES];
             new SecureRandom().nextBytes(made);
-            write(device, HexFormat.of().formatHex(made));
+            write(device, HexUtility.write(made));
         }
-        return new Hello(HexFormat.of().parseHex(Files.readString(device).strip()), Platform.current(), name, TransportConstants.SILENCE_LIMIT);
+        return new Hello(HexUtility.read(new String(Files.readAllBytes(device), StandardCharsets.UTF_8).strip()), Platform.current(), name, TransportConstants.SILENCE_LIMIT);
     }
 
     public void save(Pairing pairing) throws IOException {
@@ -74,7 +75,7 @@ public final class PairingService {
         saved.setProperty("host", pairing.host());
         saved.setProperty("port", Integer.toString(pairing.port()));
         saved.setProperty("hub", Boolean.toString(pairing.isHub()));
-        saved.setProperty("secret", HexFormat.of().formatHex(pairing.secret()));
+        saved.setProperty("secret", HexUtility.write(pairing.secret()));
         if (pairing.proxy() != null) {
             saved.setProperty("proxy", pairing.proxy().getHostString() + ":" + pairing.proxy().getPort());
         }
@@ -88,7 +89,7 @@ public final class PairingService {
         if (target.getFileSystem().supportedFileAttributeViews().contains("posix")) {
             Files.createFile(target, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
         }
-        Files.writeString(target, text);
+        Files.write(target, text.getBytes(StandardCharsets.UTF_8));
     }
 
     private static String currentAddress() {
