@@ -11,7 +11,7 @@ val release = Regex("(?m)^version = \"(.+)\"").find(file("../build.gradle.kts").
 val sharedFiles = listOf(
     "constants/transport/**", "models/**", "utils/encodings/**", "utils/pairings/**",
     "services/clipboards/ClipSyncService.java", "services/clipboards/ClipboardService.java",
-    "services/files/**", "services/logs/**", "services/network/**", "services/status/**",
+    "services/files/**", "services/logs/**", "services/network/**", "services/relays/**", "services/status/**",
     "services/pairings/PairingGuestService.java", "services/pairings/PairingService.java",
     "services/transport/ChannelService.java", "services/transport/ClipTransferService.java",
     "services/transport/SessionService.java", "services/transport/WireService.java",

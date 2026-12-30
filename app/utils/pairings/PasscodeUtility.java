@@ -30,6 +30,9 @@ public final class PasscodeUtility {
     private static final int NONCE_BYTES = 16;
     private static final int EXPONENT_BITS = 512;
     private static final int DIGITS = 8;
+    /// These come first and only say where the devices meet when they are on different networks. They
+    /// are known to the relay, so they add nothing to the secret.
+    private static final int ROOM_DIGITS = 4;
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private PasscodeUtility() {
@@ -39,15 +42,29 @@ public final class PasscodeUtility {
         return String.format(Locale.ROOT, "%08d", RANDOM.nextInt(100_000_000));
     }
 
-    /// The code in two halves, which are easier to read across a room.
+    public static String createRoom() {
+        return String.format(Locale.ROOT, "%04d", RANDOM.nextInt(10_000));
+    }
+
+    /// The code in groups of four, which are easier to read across a room.
     public static String spaced(String code) {
-        return code.substring(0, DIGITS / 2) + " " + code.substring(DIGITS / 2);
+        return code.replaceAll("(.{4})(?!$)", "$1 ");
     }
 
     /// Returns the digits of what was typed, or null when there are not as many as a code has.
     public static String parse(String typed) {
         String digits = typed.replaceAll("[\\s-]", "");
-        return digits.matches("[0-9]{" + DIGITS + "}") ? digits : null;
+        return digits.matches("([0-9]{" + ROOM_DIGITS + "})?[0-9]{" + DIGITS + "}") ? digits : null;
+    }
+
+    /// The part of a whole code that both devices prove to each other.
+    public static String secret(String digits) {
+        return digits.substring(digits.length() - DIGITS);
+    }
+
+    /// The part of a whole code that says where the devices meet, or an empty string when it has none.
+    public static String room(String digits) {
+        return digits.substring(0, digits.length() - DIGITS);
     }
 
     /// Runs the exchange over a new connection. Both ends get the same secret only when both hold

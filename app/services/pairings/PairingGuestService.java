@@ -1,13 +1,16 @@
 package services.pairings;
 
+import constants.transport.RelayConstants;
 import constants.transport.TransportConstants;
 import models.pairings.Pairing;
 import services.network.DiscoveryService;
+import services.relays.RelayService;
 import services.transport.ChannelService;
 import utils.pairings.PasscodeUtility;
 
 import java.io.IOException;
 import java.net.InetSocketAddress;
+import java.net.Proxy;
 import java.net.Socket;
 import java.util.ArrayList;
 import java.util.List;
@@ -34,19 +37,35 @@ public final class PairingGuestService {
         }
     }
 
-    /// Looks for the other device when no address is given. When several show a code at once, the
-    /// code tells which one is meant.
+    /// Looks for the other device when no address is given, first on this network and then through the
+    /// relay. When several show a code at once, the code tells which one is meant.
     public static Pairing pair(String code, String address, String name) throws PairingException {
-        List<String> addresses = address.isBlank() ? search() : List.of(address.strip());
         PairingException problem = new PairingException(Problem.NO_DEVICE, null);
-        for (String candidate : addresses) {
-            try {
-                return join(candidate, code, name);
-            } catch (PairingException e) {
-                problem = e;
+        try {
+            for (String candidate : address.isBlank() ? search() : List.of(address.strip())) {
+                try {
+                    return join(candidate, PasscodeUtility.secret(code), name);
+                } catch (PairingException e) {
+                    problem = e;
+                }
             }
+        } catch (PairingException e) {
+            problem = e;
         }
-        throw problem;
+        if (PasscodeUtility.room(code).isEmpty() || !address.isBlank()) throw problem;
+        return joinAway(code, name, problem);
+    }
+
+    /// Keeps the problem met on this network when the relay cannot be reached to do better.
+    private static Pairing joinAway(String code, String name, PairingException problem) throws PairingException {
+        try (Socket socket = RelayService.visit(RelayService.codeRoom(PasscodeUtility.room(code)), RelayConstants.PING_INTERVAL).meet(RelayConstants.CONNECT_TIMEOUT)) {
+            socket.setSoTimeout(RelayConstants.CONNECT_TIMEOUT);
+            return receive(socket, PasscodeUtility.agree(socket, PasscodeUtility.secret(code), false), "", name);
+        } catch (RelayService.NobodyException e) {
+            throw new PairingException(Problem.WRONG_CODE, e);
+        } catch (IOException e) {
+            throw problem;
+        }
     }
 
     private static List<String> search() throws PairingException {
@@ -61,7 +80,7 @@ public final class PairingGuestService {
     }
 
     private static Pairing join(String address, String code, String name) throws PairingException {
-        try (Socket socket = new Socket()) {
+        try (Socket socket = new Socket(Proxy.NO_PROXY)) {
             socket.connect(new InetSocketAddress(address, TransportConstants.PAIRING_PORT), TransportConstants.CONNECT_TIMEOUT);
             socket.setSoTimeout(TransportConstants.CONNECT_TIMEOUT);
             byte[] key = PasscodeUtility.agree(socket, code, false);

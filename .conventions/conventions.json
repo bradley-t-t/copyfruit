@@ -1,6 +1,6 @@
 {
-  "src": ["app", "guide", "android/app"],
-  "entry": ["app/Copyfruit.java", "guide/Guide.java"],
+  "src": ["app", "guide", "android/app", "relay"],
+  "entry": ["app/Copyfruit.java", "guide/Guide.java", "relay/Relay.js"],
   "acronyms": ["PC", "AWDL", "BLE", "IDS", "MDNS", "TLS"],
   "names": ["Trenton", "Taylor", "Bradley"],
   "business": ["Copyfruit"],
