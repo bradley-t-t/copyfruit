@@ -3,7 +3,7 @@ package constants.transport;
 /// The relay that carries the connection between devices on different networks. Times are in milliseconds.
 public final class RelayConstants {
     /// A test can put another one in the property.
-    public static final String ADDRESS = System.getProperty("copyfruit.relay", "https://copyfruit-relay.example.workers.dev");
+    public static final String ADDRESS = System.getProperty("copyfruit.relay", "https://copyfruit-relay.copyfruit.workers.dev");
     /// Reaching the relay takes a lookup, a proxy at some workplaces and several round trips.
     public static final int CONNECT_TIMEOUT = 15_000;
     /// How long a device waits at the relay for a hub that is not there before it tries its own network again.
