@@ -41,7 +41,8 @@ public final class Copyfruit {
                                     copyfruit install          start now and at every sign-in
 
             On any of them:         copyfruit run              run in this window
-                                    copyfruit uninstall        stop starting at sign-in""";
+                                    copyfruit uninstall        stop starting at sign-in
+            On a Windows PC:        copyfruit allow            let other devices connect to it, with an administrator's approval""";
 
     private Copyfruit() {
     }
@@ -62,6 +63,13 @@ public final class Copyfruit {
                 System.out.println(pairing.isHub() ? "Pairing code: " + pairing.code() : "Copyfruit is running.");
             }
             case "uninstall" -> startup.uninstall();
+            case "allow" -> {
+                if (startup.firewall().isPresent()) startup.firewall().get().open();
+            }
+            // For the Windows uninstaller, so that no rule outlives the program.
+            case "disallow" -> {
+                if (startup.firewall().isPresent()) startup.firewall().get().close();
+            }
             case "run" -> run(folder, pairings, startup, status);
             default -> System.out.println(USAGE);
         }

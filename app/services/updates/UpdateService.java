@@ -61,8 +61,7 @@ public final class UpdateService {
         }
         Path file = Files.createTempDirectory("copyfruit").resolve(name);
         Files.write(file, installer);
-        // Only the shell can ask for the approval an installer needs.
-        new ProcessBuilder("cmd", "/c", "start", "\"\"", file.toString(), "/SILENT").start();
+        new ProcessBuilder(file.toString(), "/SILENT").directory(file.getParent().toFile()).start();
     }
 
     private static boolean isAfter(String one, String other) {

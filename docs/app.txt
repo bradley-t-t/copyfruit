@@ -30,6 +30,16 @@ A computer asks for a code
   Version VERSION
   Setup Guide
 
+A Windows PC keeps other devices out
+  Copyfruit
+  Not connected
+  Allow other devices
+  Windows keeps other devices from connecting to this PC until an administrator allows it. Without one, show the code on another computer instead.
+  Allow
+  Type a Code Instead
+  Version VERSION
+  Setup Guide
+
 The clipboard is shared
   Copyfruit
   Connected

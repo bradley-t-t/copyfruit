@@ -40,21 +40,22 @@ import java.util.stream.Stream;
 /// Fills docs/index.html with pictures of the real window and values from the code, and refuses a
 /// guide that names a button, a message or a download the program does not have.
 public final class GuideService {
-    private static final Situation OFFER = new Situation("A computer shows a code", Platform.WINDOWS, true, true, State.WAITING, false, false, null);
-    private static final Situation JOIN = new Situation("A computer asks for a code", Platform.MAC, false, false, State.WAITING, false, false, null);
+    private static final Situation OFFER = new Situation("A computer shows a code", Platform.WINDOWS, true, true, false, State.WAITING, false, false, null);
+    private static final Situation JOIN = new Situation("A computer asks for a code", Platform.MAC, false, false, false, State.WAITING, false, false, null);
     private static final List<Situation> SITUATIONS = Stream.of(Stream.of(OFFER, JOIN,
-            new Situation("The clipboard is shared", Platform.WINDOWS, true, true, State.CONNECTED, false, false, null),
-            new Situation("Copyfruit is starting", Platform.WINDOWS, true, true, State.STARTING, false, false, null),
-            new Situation("A computer looks for the first one", Platform.LINUX, true, false, State.WAITING, false, false, null),
-            new Situation("The other device has another version", Platform.LINUX, true, false, State.OUTDATED, false, false, null),
-            new Situation("The Mac has no network access", Platform.MAC, true, false, State.NO_NETWORK, false, false, null),
-            new Situation("Another computer has no network access", Platform.LINUX, true, false, State.NO_NETWORK, false, false, null),
-            new Situation("The Mac may not open a file", Platform.MAC, true, false, State.CONNECTED, true, false, null),
-            new Situation("The Linux desktop keeps its clipboard closed", Platform.LINUX, true, true, State.NO_CLIPBOARD, false, false, null),
-            new Situation("A newer version is out", Platform.MAC, true, false, State.CONNECTED, false, true, null)),
+            new Situation("A Windows PC keeps other devices out", Platform.WINDOWS, true, true, true, State.WAITING, false, false, null),
+            new Situation("The clipboard is shared", Platform.WINDOWS, true, true, false, State.CONNECTED, false, false, null),
+            new Situation("Copyfruit is starting", Platform.WINDOWS, true, true, false, State.STARTING, false, false, null),
+            new Situation("A computer looks for the first one", Platform.LINUX, true, false, false, State.WAITING, false, false, null),
+            new Situation("The other device has another version", Platform.LINUX, true, false, false, State.OUTDATED, false, false, null),
+            new Situation("The Mac has no network access", Platform.MAC, true, false, false, State.NO_NETWORK, false, false, null),
+            new Situation("Another computer has no network access", Platform.LINUX, true, false, false, State.NO_NETWORK, false, false, null),
+            new Situation("The Mac may not open a file", Platform.MAC, true, false, false, State.CONNECTED, true, false, null),
+            new Situation("The Linux desktop keeps its clipboard closed", Platform.LINUX, true, true, false, State.NO_CLIPBOARD, false, false, null),
+            new Situation("A newer version is out", Platform.MAC, true, false, false, State.CONNECTED, false, true, null)),
             Stream.of(Problem.values()).map(problem ->
-                    new Situation("Connecting fails: " + problem, Platform.MAC, false, false, State.WAITING, false, false, problem)),
-            Stream.of(new Situation("Connecting fails on Windows or Linux: " + Problem.NO_NETWORK, Platform.LINUX, true, true, State.WAITING, false, false, Problem.NO_NETWORK)))
+                    new Situation("Connecting fails: " + problem, Platform.MAC, false, false, false, State.WAITING, false, false, problem)),
+            Stream.of(new Situation("Connecting fails on Windows or Linux: " + Problem.NO_NETWORK, Platform.LINUX, true, true, false, State.WAITING, false, false, Problem.NO_NETWORK)))
             .flatMap(situations -> situations).toList();
     private static final Pattern NAMED = Pattern.compile("<samp>([^<]+)</samp>");
     private static final Pattern PHONE_WORDS = Pattern.compile("<string name=[^>]*>([^<]+)</string>");

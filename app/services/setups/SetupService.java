@@ -26,6 +26,8 @@ public class SetupService {
     private final StatusService status;
     private final Platform platform;
     private PairingHostService host;
+    /// Null until the firewall was asked.
+    private Boolean isClosed;
 
     public SetupService(PairingService pairings, StartupService startup, StatusService status, Platform platform) {
         this.pairings = pairings;
@@ -45,6 +47,19 @@ public class SetupService {
     /// Whether other devices connect to this computer, and not this one to another.
     public boolean isHub() throws IOException {
         return pairings.load().filter(Pairing::isHub).isPresent();
+    }
+
+    /// Whether this computer keeps other devices from connecting to it. One that already has a device
+    /// connected to it does not, whatever its settings say.
+    public synchronized boolean isClosed() throws IOException {
+        if (isClosed == null) isClosed = startup.firewall().filter(firewall -> !firewall.isOpen()).isPresent();
+        return isClosed && !(isHub() && state() == StatusService.State.CONNECTED);
+    }
+
+    /// Whether this computer waits for a code instead of starting a group by itself. A Mac most often
+    /// joins one, and a closed computer can do nothing else.
+    public boolean isGuest() throws IOException {
+        return platform == Platform.MAC || isClosed();
     }
 
     public StatusService.State state() {
@@ -71,6 +86,7 @@ public class SetupService {
             requestNetwork();
             return;
         }
+        if (!isPaired() && isGuest()) return;
         pairings.loadOrCreate();
         if (!startup.isRunning()) startup.install();
     }
@@ -90,6 +106,16 @@ public class SetupService {
         if (isPaired() && (isHub() || state() == StatusService.State.CONNECTED)) return;
         pairings.createHub();
         startup.install();
+    }
+
+    /// Lets other devices connect to this computer, which takes an administrator, and prepares it to
+    /// show a code.
+    public void allowDevices() throws Exception {
+        if (startup.firewall().isPresent()) startup.firewall().get().open();
+        becomeHost();
+        synchronized (this) {
+            isClosed = false;
+        }
     }
 
     /// Shows codes until stopPairing.
