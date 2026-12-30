@@ -5,7 +5,7 @@ plugins {
     application
 }
 
-version = "0.7.0"
+version = "0.8.0"
 
 java {
     toolchain {
@@ -78,15 +78,16 @@ val packageApp by tasks.registering(Exec::class) {
     val home = javaToolchains.launcherFor(java.toolchain).map { it.metadata.installationPath }
     val target = layout.buildDirectory.dir("app")
     val isMac = System.getProperty("os.name").startsWith("Mac")
+    val isWindows = System.getProperty("os.name").startsWith("Windows")
     val identity = providers.gradleProperty("sign").orNull ?: "-"
     doFirst { delete(target) }
     executable = home.get().file("bin/jpackage").asFile.path
     args("--type", "app-image", "--name", "Copyfruit", "--app-version", "1" + version.toString().drop(1),
         "--input", tasks.jar.get().destinationDirectory.get().asFile.path, "--main-jar", "copyfruit.jar",
-        "--add-modules", "java.base,java.desktop", "--java-options", "--enable-native-access=ALL-UNNAMED",
+        "--add-modules", if (isWindows) "java.base,java.desktop,jdk.crypto.mscapi" else "java.base,java.desktop", "--java-options", "--enable-native-access=ALL-UNNAMED",
         "--dest", target.get().asFile.path)
     if (isMac) args("--mac-package-identifier", "io.github.bradley-t-t.copyfruit", "--icon", file("design/Copyfruit.icns").path)
-    if (System.getProperty("os.name").startsWith("Windows")) {
+    if (isWindows) {
         // Copyfruit.exe opens no window, so it cannot show the pairing code. This second program prints it.
         val launcher = layout.buildDirectory.file("launcher.properties").get().asFile
         doFirst { launcher.writeText("win-console=true\n") }

@@ -1,11 +1,13 @@
 package services.transport;
 
+import constants.transport.RelayConstants;
 import constants.transport.TransportConstants;
 import models.pairings.Hello;
 import models.pairings.Pairing;
 import models.platforms.Platform;
 import services.logs.LogService;
 import services.network.DiscoveryService;
+import services.relays.RelayService;
 import services.status.StatusService;
 
 import java.io.IOException;
@@ -17,7 +19,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Semaphore;
 
-/// Runs on the hub and waits for paired devices. Every device carries every copy, except that the
+/// Runs on the hub and waits for paired devices, on its own network and at the relay. Every device carries every copy, except that the
 /// Macs share a clipboard already: one Mac carries every copy for all of them, and any other sends
 /// only its own files. One of those takes over when the first stays away. A hub that is a Mac does
 /// the carrying itself.
@@ -45,10 +47,43 @@ public final class HubService {
             log.write("waiting for devices on port " + pairing.port());
             status.set(StatusService.State.WAITING);
             start("answers", this::answer);
+            start("relay", this::serveAway);
             while (true) {
                 Socket socket = server.accept();
-                start("device", () -> serve(socket));
+                start("device", () -> serve(socket, socket.getInetAddress().getHostAddress()));
             }
+        }
+    }
+
+    /// Lets devices on other networks in, and comes back whenever the connection to the relay drops.
+    private void serveAway() {
+        String problem = "";
+        for (int delay = TransportConstants.RETRY_DELAY; ; delay = Math.min(delay * 2, RelayConstants.LONGEST_DELAY)) {
+            try (RelayService.Host host = RelayService.host(RelayService.groupRoom(pairing.secret()))) {
+                log.write("devices on other networks can connect");
+                problem = "";
+                delay = TransportConstants.RETRY_DELAY;
+                while (true) {
+                    String ticket = host.next();
+                    start("device", () -> serveAway(host, ticket));
+                }
+            } catch (IOException e) {
+                if (!String.valueOf(e.getMessage()).equals(problem)) log.write("devices on other networks cannot connect: " + e.getMessage());
+                problem = String.valueOf(e.getMessage());
+            }
+            try {
+                Thread.sleep(delay);
+            } catch (InterruptedException e) {
+                return;
+            }
+        }
+    }
+
+    private void serveAway(RelayService.Host host, String ticket) {
+        try (Socket socket = host.answer(ticket)) {
+            serve(socket, "a device on another network");
+        } catch (IOException e) {
+            log.write("lost a device on another network: " + e.getMessage());
         }
     }
 
@@ -67,8 +102,8 @@ public final class HubService {
         }
     }
 
-    private void serve(Socket socket) {
-        String name = socket.getInetAddress().getHostAddress();
+    private void serve(Socket socket, String address) {
+        String name = address;
         try (socket; ChannelService channel = ChannelService.open(socket, pairing.secret(), true)) {
             Hello hello = Hello.read(channel.input());
             name = hello.name();

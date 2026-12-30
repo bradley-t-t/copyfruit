@@ -50,6 +50,8 @@ public final class Copyfruit {
     public static void main(String[] args) throws Exception {
         String command = args.length == 0 ? "" : args[0];
         System.setProperty("java.awt.headless", Boolean.toString(!command.isEmpty()));
+        // Some workplaces let programs reach the internet only through a proxy named in the system's settings.
+        if (PLATFORM != Platform.LINUX) System.setProperty("java.net.useSystemProxies", "true");
         Path folder = Files.createDirectories(folder());
         PairingService pairings = new PairingService(folder);
         StartupService startup = new StartupService(folder, PLATFORM);

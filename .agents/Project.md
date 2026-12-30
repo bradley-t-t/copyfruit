@@ -6,6 +6,10 @@ Copyfruit is a shared clipboard for Windows, Linux and Mac computers and Android
 
 - One computer is the hub: the first one that shows a code. It can run any of the three systems and has to stay on. Every other device keeps one encrypted connection to it, and the hub passes each copy on to all the others.
 - Any device in the group can show a code. What it hands over is the hub's address and the shared secret, so the new device connects to the hub.
+- Devices on different networks meet at the relay in `relay/`, a Cloudflare Worker. Every hub waits there in a room named by a hash of the group's secret. A device tries the hub's last address, then a search of its network, then the relay, and leaves the relay when the hub answers on its own network again.
+- The relay passes on what `ChannelService` has already encrypted. Nothing that would let it read or join a group may go to it: no secret, and of a code only the four room digits.
+- `RelaySocketService` limits what is on its way to 4 MiB, because the relay holds whatever a slow device has not read and is stopped at 128 MB.
+- Over the relay signs of life are a minute apart and pings keep the connection open. The free plan counts every message but no ping.
 - Universal Clipboard carries copies between a linked Mac, the iPhone and the user's other Macs. No other computer can join it itself: that needs keys lifted from a Mac with its system protection off, and a radio link Windows cannot make.
 - Apple offers a Mac's copies to other devices only while someone is using that Mac. `MacClipboardService` declares user activity for two minutes after each copy it receives; without it the iPhone gets nothing from an idle Mac.
 - Never mark what is written on the Mac as current-host-only. That stops Apple passing it on.
@@ -27,10 +31,11 @@ Copyfruit is a shared clipboard for Windows, Linux and Mac computers and Android
 
 - `app/Copyfruit.java` is the entry point and the command line.
 - `app/services/clipboards/` reads and writes each system's clipboard through Java's foreign function API. `ClipSyncService` watches for copies, sends them on a thread of its own and stops echoes.
+- `relay/` is the relay, and `app/services/relays/` is its other end: `MessageService` speaks WebSocket and `RelaySocketService` makes a plain socket of it. `TLSService` gets there through a proxy named in the system's settings.
 - `app/services/transport/` is the connection: `HubService` listens, `LinkService` joins, `SessionService` carries copies over either, `ChannelService` encrypts, `ClipTransferService` is the wire format. A change to the wire format changes the name `ChannelService` opens with, and devices with different names tell the user to update.
 - `app/services/startup/` installs the program and starts it at sign-in.
 - `app/views/setups/SetupView.java` is the window that opens when the program runs with no command. It is a process of its own. `StatusService` files tell it how the background program is doing, and `SetupService` does what its buttons ask.
-- `app/services/pairings/PairingHostService.java` listens only while the window shows a code. `PasscodeUtility` makes eight digits safe: one connection tests one guess, and five tries replace the code. Keep that limit.
+- `app/services/pairings/PairingHostService.java` listens only while the window shows a code. A code is four room digits, which say where to meet at the relay, and eight secret ones. `PasscodeUtility` makes eight digits safe: one connection tests one guess, five tries replace the code, and fifteen through the relay close its room. Keep those limits.
 - `app/services/network/DiscoveryService.java` finds a computer by broadcast, during setup and again when the hub's address changes.
 - `android/` is the phone app, with a Gradle build of its own. It compiles the connection straight from `app/`: `sharedFiles` in its `build.gradle.kts` lists what. Those files may use only what Android 13 has, and `lintRelease` fails on anything newer.
 - `docs/index.html` is the setup guide. `./gradlew guide` builds it into `dist` with `guide/services/guides/GuideService.java`, which draws the window pictures from the real window and fills every `{{value}}` from the code. On Linux it needs a display, as in `xvfb-run`, and the Inter font.
@@ -58,6 +63,9 @@ Copyfruit is a shared clipboard for Windows, Linux and Mac computers and Android
 - macOS asks for the Local Network permission in the app's name only because the launch agent names the bundle. Keep `AssociatedBundleIdentifiers` in its definition.
 - Up to 0.6.0 the Windows installer put Copyfruit in Program Files for the whole computer. The installer removes that copy first, which takes one approval.
 - On Windows the packaged `Copyfruit.exe` has no console. Run commands with `copyfruit-cli.exe` beside it.
+
+- Put the relay online with `npx wrangler deploy --config relay/wrangler.jsonc`, before a release that needs it. Every installed copy has its address, from `RelayConstants`, so never change the address or a path in it. A new version of the paths goes beside `/v1`.
+- Try a change to the relay on one computer with `npx wrangler dev --config relay/wrangler.jsonc` and `-Dcopyfruit.relay=http://127.0.0.1:8787` for both copies of the program.
 
 ## Contributing
 

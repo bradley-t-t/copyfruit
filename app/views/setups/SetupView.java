@@ -186,7 +186,7 @@ public final class SetupView {
                             : button("Type a Code Instead", false, () -> asked = Page.JOIN));
             case JOIN -> join(builder);
             case SEARCHING -> builder.title("Looking for your devices")
-                    .text("Check that the computer this one was connected to is on, signed in and on the same network.")
+                    .text("Check that the computer this one was connected to is on and signed in, and that both are online.")
                     .buttons(button("Type a New Code", false, () -> asked = Page.JOIN));
             case BLOCKED -> blocked(builder);
             case OUTDATED -> builder.title("Update Copyfruit")
@@ -277,7 +277,7 @@ public final class SetupView {
         if (isBusy) return;
         String digits = PasscodeUtility.parse(code.getText());
         if (digits == null) {
-            problem = "The code has eight digits.";
+            problem = "Type every digit of the code.";
             drawPage();
             return;
         }
@@ -313,7 +313,7 @@ public final class SetupView {
             case WRONG_CODE -> "That code does not match. Type the one the other device shows now.";
             case NO_DEVICE -> {
                 isAddressShown = true;
-                yield "No device answered. Open Copyfruit on the other device and check that both are on the same network, or type the address it shows.";
+                yield "No device answered. Check that Copyfruit shows a code on the other device and that both are online. On the same network, you can also type the address it shows.";
             }
             case UNREACHABLE -> {
                 isAddressShown = true;

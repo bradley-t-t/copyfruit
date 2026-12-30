@@ -12,7 +12,7 @@ A computer shows a code
   Not connected
   Connect a device
   Open Copyfruit on the other device and type this code.
-  4829 1375
+  6029 4829 1375
   If it asks for this computer's address, it is 192.0.2.2.
   Get Copyfruit
   Type a Code Instead
@@ -61,7 +61,7 @@ A computer looks for the first one
   Copyfruit
   Not connected
   Looking for your devices
-  Check that the computer this one was connected to is on, signed in and on the same network.
+  Check that the computer this one was connected to is on and signed in, and that both are online.
   Type a New Code
   Version VERSION
   Setup Guide
@@ -141,7 +141,7 @@ Connecting fails: NO_DEVICE
   Address
   Connect
   Show a Code Instead
-  No device answered. Open Copyfruit on the other device and check that both are on the same network, or type the address it shows.
+  No device answered. Check that Copyfruit shows a code on the other device and that both are online. On the same network, you can also type the address it shows.
   Version VERSION
   Setup Guide
 
@@ -208,14 +208,14 @@ The phone app
   Connect
   Connecting…
   Back
-  The code has eight digits.
+  Type every digit of the code.
   That code does not match. Type the one the computer shows now.
-  No computer answered. Open Copyfruit on your computer and check that both are on the same network, or type the address it shows.
+  No computer answered. Check that Copyfruit shows a code on your computer and that both are online. On the same network, you can also type the address it shows.
   The computer did not answer. Check the address, and that Copyfruit is open on it.
-  This phone is not on a network. Connect to the same Wi-Fi as your computer, then try again.
+  This phone is not online. Connect to Wi-Fi or mobile data, then try again.
   The connection could not be saved. Check that this phone has free space, then try again.
   Looking for your computer
-  Check that the computer is on, signed in and on the same network as this phone.
+  Check that the computer is on and signed in, and that it and this phone are online.
   Update Copyfruit
   The computer has another version of Copyfruit. Install the newest version on both.
   Your clipboard is shared

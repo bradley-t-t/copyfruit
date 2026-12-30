@@ -57,7 +57,7 @@ footer { padding: 28px 0 56px; border-top: 1px solid var(--line); color: var(--q
   <section>
     <h2>Before you start</h2>
     <ul>
-      <li>A computer, and at least one more computer or Android phone on the same home or office network. Any mix works: Windows 10 or 11, macOS {{macos}} or later, Linux, and Android {{android}} or later.</li>
+      <li>A computer, and at least one more computer or Android phone, all online. They can be on the same network or on different ones, such as at home and at work. Any mix works: Windows 10 or 11, macOS {{macos}} or later, Linux, and Android {{android}} or later.</li>
       <li>One computer stays on. The others connect to it, so start with that one. If it is a Windows PC, letting the others in takes an administrator. A PC without one connects to another computer instead.</li>
       <li>On Linux: GNOME, KDE Plasma, Sway or Hyprland, or any desktop in an X11 session.</li>
       <li>For an iPhone: one of the computers is a Mac that uses the same Apple Account, with Wi-Fi, Bluetooth and <a href="https://support.apple.com/en-us/102430">Handoff</a> on. If you can already copy on one and paste on the other, this part is ready.</li>
@@ -114,15 +114,17 @@ footer { padding: 28px 0 56px; border-top: 1px solid var(--line); color: var(--q
   </section>
   <section>
     <h2>If something is wrong</h2>
-    <details><summary>No device answers</summary><p>Check that Copyfruit is open on the other computer and shows a code, and that both are on the same network. A guest network, a VPN or a firewall can keep them apart. You can also type the address the other one shows under its code. A firewall on the first computer has to let in port {{port}}, and port {{pairing-port}} while it shows a code, for both TCP and UDP.</p></details>
+    <details><summary>No device answers</summary><p>Check that Copyfruit is open on the other computer and shows a code, and that both are online. Type the whole code. On the same network, you can also type the address the other one shows under its code. For devices to connect straight to each other there, a firewall on the first computer has to let in port {{port}}, and port {{pairing-port}} while it shows a code, for both TCP and UDP.</p></details>
     <details><summary>Windows keeps other devices out</summary><p>Choose <samp>Allow</samp> and have an administrator approve it. Without one, show the code on another computer and type it on this PC. Copies then go both ways.</p></details>
     <details><summary>The Mac says it has no network access</summary><p>In System Settings, open Privacy &amp; Security, then Local Network, and turn on Copyfruit.</p></details>
+    <details><summary>Devices on different networks do not connect</summary><p>The first computer has to be on, signed in and online. Devices on different networks meet at a relay on the internet, at <code>{{relay}}</code>. A company network can block it. Its IT department can then allow that address.</p></details>
+    <details><summary>The code has eight digits, not twelve</summary><p>That computer cannot reach the relay, so its code works only for devices on the same network. Check that it is online, close the window and open it again.</p></details>
     <details><summary>The code does not match</summary><p>There is a new code after {{code-tries}} wrong tries and each time the window opens. Type the one it shows now.</p></details>
     <details><summary>It was connected and stopped</summary><p>Open Copyfruit on each computer. The window says what is missing. The first computer, the one that stays on, has to be awake and signed in, and so does the Mac your iPhone copies go through.</p></details>
     <details><summary>The versions are different</summary><p>Computers with different versions of Copyfruit may not connect. Update each one.</p></details>
     <details><summary>The Mac shares copies, but the iPhone does not</summary><p>Copy on the iPhone and paste on the Mac. If that fails, turn Bluetooth, Wi-Fi and Handoff off and on again on both. Copyfruit relies on Apple's own clipboard sharing for the iPhone.</p></details>
     <details><summary>Copyfruit does not start when I sign in to Linux</summary><p>Some desktops, such as Sway, Hyprland and i3, start only what their own settings name. Add <code>~/.local/bin/copyfruit run</code> there.</p></details>
-    <details><summary>The phone does not connect</summary><p>Use the same Wi-Fi as the first computer, not mobile data. If it stops while the phone is locked, open Settings, then Apps, Copyfruit and Battery, and choose Unrestricted.</p></details>
+    <details><summary>The phone does not connect</summary><p>Check that the phone and the first computer are both online. If it stops while the phone is locked, open Settings, then Apps, Copyfruit and Battery, and choose Unrestricted.</p></details>
     <details><summary>A copy did not arrive</summary><p>A copy can hold up to {{copy-limit}} of files. Copies a password manager marks as private are never sent.</p></details>
   </section>
   <section>
@@ -141,7 +143,7 @@ footer { padding: 28px 0 56px; border-top: 1px solid var(--line); color: var(--q
     <div class="line"><code><span>~/.local/bin/copyfruit uninstall &amp;&amp; </span><wbr><span>rm -rf ~/.local/share/copyfruit </span><wbr><span>~/.local/bin/copyfruit </span><wbr><span>~/.local/share/applications/copyfruit.desktop</span></code></div>
   </section>
 </main>
-<footer>This guide is for Copyfruit {{version}}. The connection between your devices is encrypted, and copies go only from one of them to another. Copyfruit is open source. <a href="https://github.com/bradley-t-t/copyfruit">See the code</a> or <a href="https://github.com/bradley-t-t/copyfruit/issues">report a problem</a>.</footer>
+<footer>This guide is for Copyfruit {{version}}. Copies are encrypted from one of your devices to the other. Between different networks they pass through a relay, which cannot read them and keeps none. Copyfruit is open source. <a href="https://github.com/bradley-t-t/copyfruit">See the code</a> or <a href="https://github.com/bradley-t-t/copyfruit/issues">report a problem</a>.</footer>
 <script>
 const button = document.getElementById("copy")
 button.addEventListener("click", async () => {

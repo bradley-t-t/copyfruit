@@ -10,7 +10,7 @@ import java.util.function.Consumer;
 
 /// Puts the setup window in one situation, with no network, pairing or permission behind it.
 public final class SampleSetupService extends SetupService {
-    public static final String CODE = "48291375";
+    public static final String CODE = "602948291375";
     public static final String NEWER = "NEWER";
     /// Set aside for documentation, so it is nobody's.
     private static final String ADDRESS = "192.0.2.2";

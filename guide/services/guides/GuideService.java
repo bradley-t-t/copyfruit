@@ -1,5 +1,6 @@
 package services.guides;
 
+import constants.transport.RelayConstants;
 import constants.transport.TransportConstants;
 import models.platforms.Platform;
 import services.pairings.PairingGuestService.Problem;
@@ -24,6 +25,7 @@ import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
+import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -93,6 +95,7 @@ public final class GuideService {
         // Android 13 is number 33 to a program, and each version after it has the next number.
         values.put("android", Integer.toString(Integer.parseInt(find("android/build.gradle.kts", "minSdk = (\\d+)")) - 20));
         values.put("copy-limit", TransportConstants.MAX_FILE_BYTES / GIGABYTE + " GB");
+        values.put("relay", URI.create(RelayConstants.ADDRESS).getHost());
         values.put("port", Integer.toString(TransportConstants.DEFAULT_PORT));
         values.put("pairing-port", Integer.toString(TransportConstants.PAIRING_PORT));
         values.put("code-tries", Integer.toString(PairingHostService.TRIES));

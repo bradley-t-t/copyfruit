@@ -1,5 +1,6 @@
 package services.links;
 
+import constants.transport.RelayConstants;
 import constants.transport.TransportConstants;
 import models.pairings.Hello;
 import models.pairings.Pairing;
@@ -7,6 +8,7 @@ import models.platforms.Platform;
 import services.logs.LogService;
 import services.network.DiscoveryService;
 import services.pairings.PairingService;
+import services.relays.RelayService;
 import services.transport.ChannelService;
 import services.transport.SessionService;
 
@@ -21,6 +23,8 @@ public final class PhoneLinkService {
     private static final int DOUBT = 10_000;
     private static final int SETTLE_TIME = 3_000;
     private static final int LONGEST_DELAY = 60_000;
+    /// How long the phone waits at the relay for a computer that is not there.
+    private static final int RELAY_WAIT = 60_000;
     private final PairingService pairings;
     private final SessionService session;
     private final LogService log;
@@ -34,6 +38,8 @@ public final class PhoneLinkService {
     private boolean isStopped;
     private boolean isConnected;
     private boolean isDropping;
+    /// Whether only the relay reached the computer from the network the phone is on.
+    private boolean isAway;
     private volatile boolean isOutdated;
     private long searchedAt = System.nanoTime() - TransportConstants.SEARCH_INTERVAL * 1_000_000L;
 
@@ -69,6 +75,7 @@ public final class PhoneLinkService {
     /// Android moves a phone between networks, and a connection does not move with it.
     public synchronized void setOnNetwork(boolean isOnNetwork) {
         this.isOnNetwork = isOnNetwork;
+        isAway = false;
         drop();
         hurry();
     }
@@ -119,25 +126,46 @@ public final class PhoneLinkService {
         return !isStopped;
     }
 
-    /// Carries copies until the connection drops. Returns whether there was one.
+    /// Carries copies until the connection drops. Returns whether there was one. On a network where only
+    /// the relay reached the computer, it goes first, because the wait for the other way loses copies.
     private boolean connect() {
-        QuietSocketService attempt = new QuietSocketService();
         Pairing target;
+        boolean isStillAway;
+        synchronized (this) {
+            target = pairing;
+            isStillAway = isAway;
+        }
+        if (!isStillAway) {
+            if (connect(target, false)) return true;
+            if (isOutdated || search(target)) return false;
+        }
+        boolean wasConnected = connect(target, true);
+        synchronized (this) {
+            isAway = wasConnected && isOnNetwork;
+        }
+        return wasConnected;
+    }
+
+    private boolean connect(Pairing target, boolean isThroughRelay) {
+        QuietSocketService attempt = new QuietSocketService();
         synchronized (this) {
             if (isStopped) return false;
             socket = attempt;
-            target = pairing;
         }
         boolean wasConnected = false;
         try (attempt) {
-            attempt.connect(new InetSocketAddress(target.host(), target.port()), TransportConstants.CONNECT_TIMEOUT);
+            if (isThroughRelay) {
+                attempt.meet(RelayService.visit(RelayService.groupRoom(target.secret()), RelayConstants.PHONE_PING_INTERVAL), RELAY_WAIT);
+            } else {
+                attempt.connect(new InetSocketAddress(target.host(), target.port()), TransportConstants.CONNECT_TIMEOUT);
+            }
             try (ChannelService channel = ChannelService.open(attempt, target.secret(), false)) {
                 hello.write(channel.output());
                 channel.input().readBoolean();
                 wasConnected = true;
                 isOutdated = false;
                 report(true);
-                log.write("connected to " + target.host());
+                log.write("connected to " + target.host() + (isThroughRelay ? " through the relay" : ""));
                 session.carry(channel, new Hello(new byte[Hello.ID_BYTES], Platform.UNKNOWN, target.host(), hello.silence()));
             }
         } catch (ChannelService.VersionException e) {
@@ -153,28 +181,29 @@ public final class PhoneLinkService {
                 notifyAll();
             }
         }
-        if (!wasConnected) search(target);
         return wasConnected;
     }
 
-    /// Looks for a computer that is no longer at its last address.
-    private void search(Pairing target) {
+    /// Looks for a computer that is no longer at its last address, and returns whether it found it.
+    private boolean search(Pairing target) {
         long now = System.nanoTime();
-        if (now - searchedAt < TransportConstants.SEARCH_INTERVAL * 1_000_000L) return;
+        if (now - searchedAt < TransportConstants.SEARCH_INTERVAL * 1_000_000L) return false;
         searchedAt = now;
         try {
             List<DiscoveryService.Found> found = DiscoveryService.find(target.port(), target.secret(), true);
-            if (found.isEmpty() || found.get(0).address().equals(target.host())) return;
+            if (found.isEmpty() || found.get(0).address().equals(target.host())) return false;
             Pairing moved = target.withHost(found.get(0).address());
             synchronized (this) {
-                if (isStopped) return;
+                if (isStopped) return false;
                 pairing = moved;
                 pairings.save(moved);
                 hurry();
             }
             log.write("found the computer at " + moved.host());
+            return true;
         } catch (IOException e) {
             log.write("cannot search the network: " + e.getMessage());
+            return false;
         }
     }
 
@@ -189,7 +218,7 @@ public final class PhoneLinkService {
 
     private void drop() {
         if (socket == null) return;
-        isDropping = true;
+        isDropping = isConnected;
         try {
             socket.close();
         } catch (IOException e) {

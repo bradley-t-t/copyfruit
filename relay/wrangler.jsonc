@@ -1,0 +1,13 @@
+{
+  "name": "copyfruit-relay",
+  "main": "Relay.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "RoomService" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["RoomService"] }],
+  "ratelimits": [
+    { "name": "CONNECTIONS", "namespace_id": "4782301", "simple": { "limit": 120, "period": 60 } },
+    { "name": "CODES", "namespace_id": "4782302", "simple": { "limit": 20, "period": 60 } }
+  ]
+}
