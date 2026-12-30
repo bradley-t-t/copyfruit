@@ -16,6 +16,8 @@ Copyfruit is a shared clipboard for Windows, Linux and Mac computers and Android
 - macOS opens a file copied on another Apple device only to an app with Full Disk Access. Link each Mac whose files should reach the other computers, so no Mac has to open another's. Text and images need no permission.
 - On Linux, `LinuxClipboardService` picks the way in by what the desktop offers. KDE, Sway and others with a data-control protocol are read over Wayland. GNOME has none, but hands its clipboard to X11 programs without a focused window, so there it goes through Xwayland, as an X11 session does. On a desktop with neither, the window says so.
 - Linux does not end a program at sign-out. The background program ends when its desktop does, and starts again when only the display server restarted.
+- On Windows it installs into the user's own folder and needs no administrator. Only a firewall rule does, and only a PC that other devices connect to needs one. `FirewallService` reads whether the rule is there and asks for the approval. Without the rule a PC starts by asking for a code and never listens, because listening makes Windows ask, and dismissing that question leaves a rule that blocks.
+- `RegistryService` calls Windows directly instead of running `reg`, which a company may have turned off.
 - A packaged program that starts itself has to drop `_JPACKAGE_LAUNCHER` and `LD_LIBRARY_PATH` first, or the new one ends without a word. `LaunchService` does.
 - Android lets a background app write the clipboard but not read it. Copies arrive on a phone by themselves, and each one it sends is handed over by the user: from the text menu, the share menu, the notification or Quick Settings. `SendView` takes the screen for a moment, because only then may it read.
 - A phone only joins, never hosts. It asks for the longest silence and tries to connect only while its screen is on or a copy waits, to spare the battery.
@@ -54,6 +56,7 @@ Copyfruit is a shared clipboard for Windows, Linux and Mac computers and Android
 - Keep the Android app's `targetSdk` at 36 while Android allows it. From 37 a phone asks one more question, for the local network.
 - The Mac downloads are not notarized, so macOS blocks one that a browser saved. The install line downloads with `curl`, which macOS does not block. Never point a Mac user at the zip.
 - macOS asks for the Local Network permission in the app's name only because the launch agent names the bundle. Keep `AssociatedBundleIdentifiers` in its definition.
+- Up to 0.6.0 the Windows installer put Copyfruit in Program Files for the whole computer. The installer removes that copy first, which takes one approval.
 - On Windows the packaged `Copyfruit.exe` has no console. Run commands with `copyfruit-cli.exe` beside it.
 
 ## Contributing

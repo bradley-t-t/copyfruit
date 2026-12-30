@@ -39,7 +39,7 @@ import java.util.stream.IntStream;
 /// The setup window. It pairs this computer with other devices, then says whether they are connected and what to
 /// do when they are not.
 public final class SetupView {
-    private enum Page { OFFER, JOIN, SEARCHING, BLOCKED, CONNECTED, FILES, OUTDATED, UNSUPPORTED, STARTING }
+    private enum Page { OFFER, CLOSED, JOIN, SEARCHING, BLOCKED, CONNECTED, FILES, OUTDATED, UNSUPPORTED, STARTING }
 
     /// Work that can fail and takes too long for the thread that draws the window.
     private interface Work {
@@ -123,13 +123,21 @@ public final class SetupView {
     }
 
     private Page wanted() {
+        Page wanted = connectionPage();
+        try {
+            return wanted == Page.OFFER && setup.isClosed() ? Page.CLOSED : wanted;
+        } catch (IOException e) {
+            return wanted;
+        }
+    }
+
+    private Page connectionPage() {
         if (setup.areFilesRefused()) return Page.FILES;
         State state = setup.state();
         if (state == State.NO_CLIPBOARD) return Page.UNSUPPORTED;
         if (asked != null) return asked;
         try {
-            // Windows and Linux start a group by themselves, and a Mac most often joins one.
-            if (!setup.isPaired()) return setup.platform() == Platform.MAC ? Page.JOIN : Page.STARTING;
+            if (!setup.isPaired()) return setup.isGuest() ? Page.JOIN : Page.STARTING;
             return switch (state) {
                 case CONNECTED -> Page.CONNECTED;
                 case NO_NETWORK -> Page.BLOCKED;
@@ -168,6 +176,14 @@ public final class SetupView {
         PageBuilder builder = new PageBuilder();
         switch (page) {
             case OFFER -> offer(builder);
+            case CLOSED -> builder.title("Allow other devices")
+                    .text("Windows keeps other devices from connecting to this PC until an administrator allows it. Without one, show the code on another computer instead.")
+                    .buttons(button("Allow", true, () -> work(() -> {
+                        setup.allowDevices();
+                        showOffer();
+                    })), setup.state() == State.CONNECTED
+                            ? button("Back", false, () -> asked = null)
+                            : button("Type a Code Instead", false, () -> asked = Page.JOIN));
             case JOIN -> join(builder);
             case SEARCHING -> builder.title("Looking for your devices")
                     .text("Check that the computer this one was connected to is on, signed in and on the same network.")
@@ -238,11 +254,22 @@ public final class SetupView {
     private void host() {
         if (isBusy) return;
         work(() -> {
+            if (setup.isClosed()) {
+                SwingUtilities.invokeLater(() -> {
+                    asked = Page.OFFER;
+                    refresh();
+                });
+                return;
+            }
             setup.becomeHost();
-            SwingUtilities.invokeLater(() -> {
-                asked = setup.state() == State.CONNECTED ? Page.OFFER : null;
-                refresh();
-            });
+            showOffer();
+        });
+    }
+
+    private void showOffer() {
+        SwingUtilities.invokeLater(() -> {
+            asked = setup.state() == State.CONNECTED ? Page.OFFER : null;
+            refresh();
         });
     }
 

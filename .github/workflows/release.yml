@@ -113,7 +113,7 @@ jobs:
           MSYS_NO_PATHCONV=1 "build/app/$ARCHIVE" /VERYSILENT /SUPPRESSMSGBOXES
           for _ in $(seq 30); do [ -f "$LOCALAPPDATA/Copyfruit/running.pid" ] && break; sleep 1; done
           cat "$LOCALAPPDATA/Copyfruit/running.pid"
-          '/c/Program Files/Copyfruit/copyfruit-cli.exe' help | grep 'On the first computer'
+          "$LOCALAPPDATA/Programs/Copyfruit/copyfruit-cli.exe" help | grep 'On the first computer'
           netsh advfirewall firewall show rule name=Copyfruit
       - name: Pack the Linux app and install it the way the setup guide says
         if: runner.os == 'Linux'

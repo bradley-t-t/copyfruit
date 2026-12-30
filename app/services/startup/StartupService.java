@@ -1,6 +1,8 @@
 package services.startup;
 
 import models.platforms.Platform;
+import services.network.FirewallService;
+import services.registry.RegistryService;
 
 import java.io.IOException;
 import java.net.URISyntaxException;
@@ -14,7 +16,7 @@ import java.util.Set;
 /// Starts the program in the background now and at every sign-in.
 public final class StartupService {
     private static final String LABEL = "io.github.bradley-t-t.copyfruit";
-    private static final String RUN_KEY = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run";
+    private static final String RUN_KEY = "Software\\Microsoft\\Windows\\CurrentVersion\\Run";
     /// The program that opens no console window at sign-in, unlike the one that prints the pairing code.
     private static final String WINDOWLESS = "Copyfruit.exe";
     private static final String AUTOSTART = "copyfruit.desktop";
@@ -36,8 +38,8 @@ public final class StartupService {
         List<String> command = command();
         switch (platform) {
             case WINDOWS -> {
-                String line = String.join(" ", command.stream().map(part -> "\\\"" + part + "\\\"").toList());
-                run(true, "reg", "add", RUN_KEY, "/v", "Copyfruit", "/d", line, "/f");
+                String line = String.join(" ", command.stream().map(part -> "\"" + part + "\"").toList());
+                new RegistryService().write(RegistryService.USER, RUN_KEY, "Copyfruit", line);
                 new ProcessBuilder(command).start();
             }
             case MAC -> {
@@ -63,6 +65,13 @@ public final class StartupService {
         }
     }
 
+    /// The firewall as it treats the program in the background, or nothing where there is none to ask.
+    public Optional<FirewallService> firewall() {
+        String packaged = System.getProperty("jpackage.app-path");
+        if (platform != Platform.WINDOWS || packaged == null) return Optional.empty();
+        return Optional.of(new FirewallService(Path.of(packaged).resolveSibling(WINDOWLESS)));
+    }
+
     /// The packaged app starts itself. A bare jar is first copied out of the build folder.
     private List<String> command() throws IOException, InterruptedException, URISyntaxException {
         String packaged = System.getProperty("jpackage.app-path");
@@ -83,7 +92,7 @@ public final class StartupService {
         switch (platform) {
             case WINDOWS -> {
                 stop();
-                run(false, "reg", "delete", RUN_KEY, "/v", "Copyfruit", "/f");
+                new RegistryService().delete(RegistryService.USER, RUN_KEY, "Copyfruit");
             }
             case MAC -> {
                 run(false, "launchctl", "bootout", session() + "/" + LABEL);

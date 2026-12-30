@@ -58,7 +58,7 @@ footer { padding: 28px 0 56px; border-top: 1px solid var(--line); color: var(--q
     <h2>Before you start</h2>
     <ul>
       <li>A computer, and at least one more computer or Android phone on the same home or office network. Any mix works: Windows 10 or 11, macOS {{macos}} or later, Linux, and Android {{android}} or later.</li>
-      <li>One computer stays on. The others connect to it, so start with that one.</li>
+      <li>One computer stays on. The others connect to it, so start with that one. If it is a Windows PC, letting the others in takes an administrator. A PC without one connects to another computer instead.</li>
       <li>On Linux: GNOME, KDE Plasma, Sway or Hyprland, or any desktop in an X11 session.</li>
       <li>For an iPhone: one of the computers is a Mac that uses the same Apple Account, with Wi-Fi, Bluetooth and <a href="https://support.apple.com/en-us/102430">Handoff</a> on. If you can already copy on one and paste on the other, this part is ready.</li>
     </ul>
@@ -66,9 +66,9 @@ footer { padding: 28px 0 56px; border-top: 1px solid var(--line); color: var(--q
   <section>
     <h2>1. Install on each computer</h2>
     <h3>Windows</h3>
-    <p>Open the installer and choose Yes when Windows asks for approval.</p>
+    <p>Open the installer. Copyfruit goes into your own account, so you do not need to be an administrator. If you are one, Windows asks for approval to let your other devices connect to this PC. Choose Yes on the computer that stays on.</p>
     <a class="button" href="https://github.com/bradley-t-t/copyfruit/releases/latest/download/Copyfruit-windows-setup.exe">Download for Windows</a>
-    <p class="note">If you see "Windows protected your PC", choose More info, then Run anyway.</p>
+    <p class="note">If you see "Windows protected your PC", choose More info, then Run anyway. A company can keep programs it has not approved from running on its computers. Its IT department can then approve Copyfruit.</p>
     <h3>Mac and Linux</h3>
     <p>Open Terminal. On a Mac, press Command and Space, type Terminal and press Return. Then paste this line and press Return.</p>
     <div class="line"><code id="command"><span>curl -fsSL </span><wbr><span>https://github.com/bradley-t-t/copyfruit/</span><wbr><span>releases/latest/download/install.sh </span><wbr><span>| sh</span></code></div>
@@ -77,7 +77,7 @@ footer { padding: 28px 0 56px; border-top: 1px solid var(--line); color: var(--q
   <section class="step">
     <div>
       <h2>2. Show a code on the first computer</h2>
-      <p>Use the one that stays on. On Windows and Linux, Copyfruit opens and shows a code. On a Mac, choose <samp>Show a Code Instead</samp>.</p>
+      <p>Use the one that stays on. On Windows and Linux, Copyfruit opens and shows a code. On a Mac, or when Windows asks for a code, choose <samp>Show a Code Instead</samp>. If Windows still keeps other devices out, choose <samp>Allow</samp> and approve it.</p>
       <p>Leave the window open.</p>
     </div>
     <img src="offer.png" {{offer-size}} alt="The Copyfruit window showing an eight-digit code">
@@ -85,7 +85,7 @@ footer { padding: 28px 0 56px; border-top: 1px solid var(--line); color: var(--q
   <section class="step">
     <div>
       <h2>3. Type it on the other</h2>
-      <p>On Windows and Linux, choose <samp>Type a Code Instead</samp> first. On a Mac, if macOS asks to let Copyfruit find devices on your local network, choose Allow.</p>
+      <p>If the window shows a code, choose <samp>Type a Code Instead</samp> first. On a Mac, if macOS asks to let Copyfruit find devices on your local network, choose Allow.</p>
       <p>Type the code and choose <samp>Connect</samp>. When both windows say <samp>Connected</samp>, you can close them. Copyfruit keeps running and starts by itself when you sign in.</p>
       <p>To add one more, choose <samp>Connect Another Device</samp> on any connected computer and type the new code on the one you are adding.</p>
     </div>
@@ -115,6 +115,7 @@ footer { padding: 28px 0 56px; border-top: 1px solid var(--line); color: var(--q
   <section>
     <h2>If something is wrong</h2>
     <details><summary>No device answers</summary><p>Check that Copyfruit is open on the other computer and shows a code, and that both are on the same network. A guest network, a VPN or a firewall can keep them apart. You can also type the address the other one shows under its code. A firewall on the first computer has to let in port {{port}}, and port {{pairing-port}} while it shows a code, for both TCP and UDP.</p></details>
+    <details><summary>Windows keeps other devices out</summary><p>Choose <samp>Allow</samp> and have an administrator approve it. Without one, show the code on another computer and type it on this PC. Copies then go both ways.</p></details>
     <details><summary>The Mac says it has no network access</summary><p>In System Settings, open Privacy &amp; Security, then Local Network, and turn on Copyfruit.</p></details>
     <details><summary>The code does not match</summary><p>There is a new code after {{code-tries}} wrong tries and each time the window opens. Type the one it shows now.</p></details>
     <details><summary>It was connected and stopped</summary><p>Open Copyfruit on each computer. The window says what is missing. The first computer, the one that stays on, has to be awake and signed in, and so does the Mac your iPhone copies go through.</p></details>
