@@ -1,7 +1,7 @@
 package services.startup;
 
 import models.platforms.Platform;
-import services.network.FirewallService;
+import services.firewall.FirewallService;
 import services.registry.RegistryService;
 
 import java.io.IOException;

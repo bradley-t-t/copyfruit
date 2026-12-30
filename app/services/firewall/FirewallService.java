@@ -1,4 +1,4 @@
-package services.network;
+package services.firewall;
 
 import services.registry.RegistryService;
 
